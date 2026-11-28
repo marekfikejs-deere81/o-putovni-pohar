@@ -11,7 +11,7 @@ import { startOAuth, finishOAuth, gmailSend } from './gmail.js';
 import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges } from './results.js';
 import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction } from './mail.js';
 import { reportPdf } from './report.js';
-import { generatePrintForm, PRINT_FORMS } from './printforms.js';
+import { generatePrintForm, PRINT_FORMS, generateFlyer } from './printforms.js';
 import { model as liveModel } from './results.js';
 import { savePropozicePdf, deletePropozicePdf, loadPropozicePdf, MAX_PDF } from './files.js';
 import fontRegular from '../fonts/DejaVuSans.ttf';
@@ -238,6 +238,23 @@ export default {
         const admin = await requireAdmin(request, env);
         const res = await withClient(env, ctx, (q) => deletePropozicePdf(q, `admin:${admin.email}`));
         return json(request, env, 200, res, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/admin/letak' && request.method === 'GET') {
+        await requireAdmin(request, env);
+        const fmt = url.searchParams.get('format') === '2xa4' ? '2xa4' : 'a5';
+        const base = `${env.PUBLIC_ORIGIN || 'https://www.vlasimskypohar.cz'}/`;
+        let logo = null;
+        try { const r = await fetch(new URL('loga/rytiri-vlasim-qr.png', base), { cf: { cacheTtl: 3600 } }); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch { logo = null; }
+        const m = await liveModel(db(env));
+        const bytes = await generateFlyer(m, fmt, { regular: fontRegular, bold: fontBold }, logo);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf', ...SECURITY_HEADERS, ...corsHeaders(request, env),
+            'Content-Disposition': `attachment; filename="${fmt === 'a5' ? 'letak_A5_qr.pdf' : 'letak_2xA5_na_A4.pdf'}"`,
+            'Cache-Control': 'no-store', 'X-Revision': String(m.revision),
+          },
+        });
       }
       if (url.pathname === '/api/admin/rucni-zapis' && request.method === 'GET') {
         await requireAdmin(request, env);

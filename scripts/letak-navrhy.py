@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Leták A5 s QR kódem na www.vlasimskypohar.cz (A5 a 2× A5 na A4).
-Po úpravě spusť: python3 scripts/letak-navrhy.py web/tisk  (soubory jsou v Adminu → Ke stažení)."""
+Jen pro náhled návrhu. V Adminu se leták generuje Workerem (worker/src/printforms.js → generateFlyer)."""
 import os, sys, io
 import segno
 from PIL import Image

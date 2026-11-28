@@ -5,7 +5,9 @@
 //  3 = křížová tabulka B, A4 na šířku (stěna)
 //  4 = utkání o umístění, A4 na výšku (stěna)
 //  vse = všechny 4 listy v jednom PDF
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix } from 'pdf-lib';
+import qrcode from 'qrcode-generator';
+import QRMASK from './letak-qr-mask.json' with { type: 'json' };
 import fontkit from '@pdf-lib/fontkit';
 import { toHHMM } from '../../shared/schedule.js';
 import { lunchGaps } from '../../shared/lunch-gaps.js';
@@ -361,5 +363,131 @@ export async function generatePrintForm(m, which, fonts, loadImage, generatedAt 
   if (k === '3' || k === 'vse') pageGroup(pdf, D, 'B');
   if (k === '4' || k === 'vse') pagePlacement(pdf, D);
   if (k === 'obedy') pageLunch(pdf, D, m);
+  return pdf.save();
+}
+
+// ---------- Leták A5 s QR kódem (vždy podle aktuálního obsahu webu a data turnaje) ----------
+
+export const FLYER_URL = 'https://www.vlasimskypohar.cz';
+const FLYER_SHOW = 'www.vlasimskypohar.cz';
+const A5 = [419.53, 595.28];
+const ICE = hex('#e8f1fb'), FLAKE = hex('#b8d0ea'), XRED = hex('#c8102e'), TXT = hex('#4b5563'), NAVY2 = hex('#0b2a55'), BLUE2 = hex('#1f5fbf');
+const WEEKDAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+
+/** Obsah letáku z aktuálního modelu – jen to, co web opravdu ukazuje. */
+export function flyerContent(m) {
+  const [y, mo, d] = String(m.tournament.day).split('-').map(Number);
+  const date = `${d}. ${mo}. ${y}`;
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+  const groups = Object.keys(m.groups || {}).filter((g) => (m.groups[g]?.order || []).length).sort();
+  const hasPlace = m.matches.some((x) => x.place !== null);
+  const items = [];
+  items.push(m.finalDone ? ['Výsledky', 'všechny zápasy a konečné pořadí'] : ['Výsledky živě', 'skóre zápasů hned po každém poločase']);
+  if (groups.length) items.push(['Tabulky a pořadí', `křížové tabulky ${groups.length > 1 ? `skupin ${groups.slice(0, -1).join(', ')} a ${groups.at(-1)}` : `skupiny ${groups[0]}`}`]);
+  items.push(['Rozpis zápasů', hasPlace ? 'časy, plochy a utkání o umístění' : 'časy a plochy zápasů']);
+  if ((m.lunches || []).length) items.push(['Obědy týmů', 'časová okna v restauraci']);
+  if (m.propozicePdf) items.push(['Propozice', 'pravidla turnaje ke stažení']);
+  const parents = ['živé přenosy'];
+  if ((m.tips || []).length) parents.push('tipy v okolí');
+  parents.push(m.finalDone ? 'fotogalerie' : 'fotogalerie po turnaji');
+  items.push(['Pro rodiče', parents.join(', ')]);
+  if (m.reportReady) items.push(['Report turnaje', 'PDF se všemi výsledky']);
+  return { date, weekday, title: m.tournament.name, items };
+}
+
+function flake(pg, x, y, r, color) {
+  for (let k = 0; k < 6; k++) {
+    const a = (Math.PI / 3) * k;
+    pg.line(x, y, x + r * Math.cos(a), y + r * Math.sin(a), color, 0.9);
+    const bx = x + r * 0.55 * Math.cos(a), by = y + r * 0.55 * Math.sin(a);
+    for (const dd of [-0.6, 0.6]) pg.line(bx, by, bx + r * 0.3 * Math.cos(a + dd), by + r * 0.3 * Math.sin(a + dd), color, 0.9);
+  }
+}
+
+function drawQr(pg, logo, x, y, size) {
+  const q = qrcode(QRMASK.version, 'H');
+  q.addData(FLYER_URL); q.make();
+  const n = q.getModuleCount();
+  if (n !== QRMASK.skip.length) throw new Error('QR maska nesedí na verzi kódu.');
+  const quiet = QRMASK.quiet, cell = size / (n + 2 * quiet);
+  pg.p.drawRectangle({ x, y, width: size, height: size, color: WHITE });
+  for (let r = 0; r < n; r++) {
+    for (let k = 0; k < n; k++) {
+      if (!q.isDark(r, k) || QRMASK.skip[r][k] === '1') continue;
+      pg.fill(x + (k + quiet) * cell, y + size - (r + quiet + 1) * cell, cell * 1.02, cell * 1.02, NAVY2);
+    }
+  }
+  if (logo) {
+    const lw = size * QRMASK.logoFrac, lh = lw / QRMASK.logoAspect;
+    pg.p.drawImage(logo, { x: x + (size - lw) / 2, y: y + (size - lh) / 2, width: lw, height: lh });
+  }
+}
+
+function drawFlyer(pg, logo, C) {
+  const [W, H] = A5;
+  pg.fill(0, 0, W, H, ICE);
+  for (const [fx, fy, fr] of [[16, 196, 7], [132, 190, 9], [22, 150, 4.5], [128, 22, 6], [18, 18, 5], [70, 203, 3.5]]) flake(pg, fx * mm, fy * mm, fr * mm, FLAKE);
+  pg.center(`${C.weekday.toUpperCase()} · ${C.date}`, W / 2, H - 14 * mm, 9, { b: true, color: XRED });
+  pg.center('Naskenuj a sleduj', W / 2, H - 25 * mm, 23, { b: true, color: NAVY2 });
+  pg.center(C.title, W / 2, H - 33 * mm, pg.fit(C.title, 15, true, W - 20 * mm), { b: true, color: BLUE2 });
+  const qs = 78 * mm, qx = (W - qs) / 2, qy = H - 42 * mm - qs;
+  drawQr(pg, logo, qx, qy, qs);
+  const g = 4 * mm, L = 10 * mm;
+  for (const [x0, y0, dx, dy] of [[qx - g, qy - g, 1, 1], [qx + qs + g, qy - g, -1, 1], [qx - g, qy + qs + g, 1, -1], [qx + qs + g, qy + qs + g, -1, -1]]) {
+    pg.line(x0, y0, x0 + dx * L, y0, XRED, 2.2); pg.line(x0, y0, x0, y0 + dy * L, XRED, 2.2);
+  }
+  pg.center(FLYER_SHOW, W / 2, qy - 12 * mm, pg.fit(FLYER_SHOW, 19, true, W - 20 * mm), { b: true, color: NAVY2 });
+  const top = qy - 18 * mm;
+  const step = C.items.length > 6 ? 6.4 * mm : 7.4 * mm;
+  const ch = 14 * mm + step * C.items.length - 1 * mm;
+  pg.p.drawRectangle({ x: 10 * mm, y: top - ch, width: W - 20 * mm, height: ch, color: WHITE });
+  pg.text('Na webu najdete:', 15 * mm, top - 7 * mm, 9, { b: true, color: XRED });
+  let yy = top - 14 * mm;
+  for (const [t, d] of C.items) {
+    pg.text('❄', 15 * mm, yy, 9, { b: true, color: XRED });
+    pg.text(t, 20 * mm, yy, 9.5, { b: true, color: NAVY2 });
+    const dx = 20 * mm + pg.w(t, 9.5, true) + 2 * mm;
+    pg.text(d, dx, yy, pg.fit(d, 8, false, W - 15 * mm - dx), { color: TXT });
+    yy -= step;
+  }
+  pg.center('HC Rytíři Vlašim · Zimní stadion Vlašim', W / 2, 6 * mm, 7.5, { color: NAVY2 });
+}
+
+/**
+ * @param which 'a5' | '2xa4'
+ * @param logoBytes PNG loga do QR (nebo null)
+ */
+export async function generateFlyer(m, which, fonts, logoBytes) {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  pdf.setTitle(`Leták – ${FLYER_SHOW}`);
+  pdf.setAuthor('HC Rytíři Vlašim');
+  const f = await pdf.embedFont(fonts.regular, { subset: true });
+  const fb = await pdf.embedFont(fonts.bold, { subset: true });
+  let logo = null;
+  try { if (logoBytes) logo = await pdf.embedPng(logoBytes); } catch { logo = null; }
+  const C = flyerContent(m);
+  if (which === 'a5') {
+    drawFlyer(new Pg(pdf.addPage(A5), f, fb), logo, C);
+  } else {
+    const [LW, LH] = A4L;
+    const page = pdf.addPage(A4L);
+    const pg = new Pg(page, f, fb);
+    const margin = 5 * mm, sc = (LH - 2 * margin) / A5[1];
+    const fw = A5[0] * sc, fh = A5[1] * sc, gap = (LW - 2 * fw) / 4;
+    for (const x0 of [gap, LW / 2 + gap]) {
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sc, 0, 0, sc, x0, margin));
+      drawFlyer(pg, logo, C);
+      page.pushOperators(popGraphicsState());
+      const L = 3 * mm;
+      for (const [cx, cy, dx, dy] of [[x0, margin, -1, -1], [x0 + fw, margin, 1, -1], [x0, margin + fh, -1, 1], [x0 + fw, margin + fh, 1, 1]]) {
+        pg.line(cx + dx * 1 * mm, cy, cx + dx * (1 * mm + L), cy, LINE, 0.4);
+        pg.line(cx, cy + dy * 1 * mm, cx, cy + dy * (1 * mm + L), LINE, 0.4);
+      }
+    }
+    page.drawLine({ start: { x: LW / 2, y: 0 }, end: { x: LW / 2, y: LH }, thickness: 0.5, color: LINE, dashArray: [3, 2.5] });
+    pg.fill(LW / 2 - 2.6 * mm, LH - 13 * mm, 5.2 * mm, 7 * mm, WHITE);
+    page.drawText('✂', { x: LW / 2 + 2.1 * mm, y: LH - 12 * mm, size: 12, font: f, color: GREY, rotate: { type: 'degrees', angle: -90 } });
+  }
   return pdf.save();
 }

@@ -397,8 +397,16 @@ export async function renderManual(app, ctx, head) {
       <div class="muted">Obědová okna s koncem předchozího zápasu, dalším zápasem, odstupem oběd → zápas a sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení – k vyvěšení v šatnách.</div>
       <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>
     <section class="card"><h2>Leták s QR kódem</h2>
-      <div class="muted">Leták na dveře kabin a do chodeb – QR kód s logem na www.vlasimskypohar.cz a krátký popis webu. Při tisku zvolte skutečnou velikost (100 %).</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" style="text-decoration:none" href="tisk/letak_A5_qr.pdf" download="letak_A5_qr.pdf">Leták A5 (PDF)</a><a class="btn" style="text-decoration:none" href="tisk/letak_2xA5_na_A4.pdf" download="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</a></div></section>`;
+      <div class="muted">Leták na dveře kabin a do chodeb – QR kód s logem na www.vlasimskypohar.cz. Vytvoří se vždy znovu při kliknutí: datum turnaje, název a popis toho, co web právě obsahuje (např. propozice, tipy v okolí, po finále report). Při tisku zvolte skutečnou velikost (100 %).</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-flyer="a5" data-file="letak_A5_qr.pdf">Leták A5 (PDF)</button><button class="btn" data-flyer="2xa4" data-file="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</button></div></section>`;
+  app.querySelectorAll('[data-flyer]').forEach((b) => {
+    b.onclick = async () => {
+      const label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
+      try { await ctx.download(`/api/admin/letak?format=${b.dataset.flyer}`, b.dataset.file); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
+      catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+      b.disabled = false;
+    };
+  });
   app.querySelectorAll('[data-print]').forEach((b) => {
     b.onclick = async () => {
       const label = b.textContent;

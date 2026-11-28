@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { PDFDocument } from 'pdf-lib';
 import { migrate, seed } from '../db/apply.mjs';
 import { model, updateTeam } from '../worker/src/results.js';
-import { generatePrintForm, PRINT_FORMS } from '../worker/src/printforms.js';
+import { generatePrintForm, PRINT_FORMS, generateFlyer, flyerContent } from '../worker/src/printforms.js';
 
 const fonts = {
   regular: readFileSync(new URL('../worker/fonts/DejaVuSans.ttf', import.meta.url)),
@@ -32,4 +32,24 @@ test('Ruční zápis: všechny formuláře se vygenerují z aktuálních dat', a
     if (process.env.PRINT_OUT) writeFileSync(`${process.env.PRINT_OUT}/${PRINT_FORMS[k].file}`, bytes);
   }
   await assert.rejects(() => generatePrintForm(M, '9', fonts, loadImage));
+});
+
+test('Leták: obsah a datum podle aktuálních dat, A5 i 2× na A4', async () => {
+  const q = await setup();
+  let M = await model(q);
+  const c = flyerContent(M);
+  assert.equal(c.date, '28. 12. 2026');
+  assert.equal(c.weekday, 'pondělí');
+  assert.ok(!c.items.some(([t]) => t === 'Propozice'));
+  M = { ...M, tournament: { ...M.tournament, day: '2026-12-27' }, propozicePdf: { name: 'p.pdf' }, tips: [{ id: 1 }], reportReady: true, finalDone: true };
+  const c2 = flyerContent(M);
+  assert.equal(c2.date, '27. 12. 2026'); assert.equal(c2.weekday, 'neděle');
+  assert.ok(c2.items.some(([t]) => t === 'Propozice'));
+  assert.ok(c2.items.some(([t, d]) => t === 'Pro rodiče' && d.includes('tipy v okolí')));
+  assert.ok(c2.items.some(([t]) => t === 'Report turnaje'));
+  const logo = readFileSync(new URL('../loga/rytiri-vlasim-qr.png', import.meta.url));
+  for (const [fmt, pages] of [['a5', 1], ['2xa4', 1]]) {
+    const doc = await PDFDocument.load(await generateFlyer(M, fmt, fonts, logo));
+    assert.equal(doc.getPageCount(), pages);
+  }
 });
