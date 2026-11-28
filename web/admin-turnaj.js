@@ -395,7 +395,10 @@ export async function renderManual(app, ctx, head) {
     <div id="ob-prev" style="margin-top:10px"></div></section>
     <section class="card"><h2>A4 k tisku s objednávkami</h2>
       <div class="muted">Obědová okna s koncem předchozího zápasu, dalším zápasem, odstupem oběd → zápas a sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení – k vyvěšení v šatnách.</div>
-      <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>`;
+      <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>
+    <section class="card"><h2>Leták s QR kódem</h2>
+      <div class="muted">Leták na dveře kabin a do chodeb – QR kód s logem na www.vlasimskypohar.cz a krátký popis webu. Při tisku zvolte skutečnou velikost (100 %).</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" style="text-decoration:none" href="tisk/letak_A5_qr.pdf" download="letak_A5_qr.pdf">Leták A5 (PDF)</a><a class="btn" style="text-decoration:none" href="tisk/letak_2xA5_na_A4.pdf" download="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</a></div></section>`;
   app.querySelectorAll('[data-print]').forEach((b) => {
     b.onclick = async () => {
       const label = b.textContent;
