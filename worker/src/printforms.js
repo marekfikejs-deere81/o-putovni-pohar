@@ -236,10 +236,10 @@ function pageLunch(pdf, D, m) {
   const teamById = new Map(m.teams.map((t) => [t.id, t]));
   const orderOf = new Map();
   for (const o of m.orders || []) for (const id of o.teams) orderOf.set(id, o);
-  const cols = [36 * mm, width - 36 * mm - 48 * mm - 22 * mm, 48 * mm, 22 * mm];
+  const cols = [38 * mm, width - 38 * mm - 52 * mm, 52 * mm];
   const headH = 9 * mm, rowH = 16 * mm;
   pg.fill(x, y - headH, width, headH, NAVY);
-  const heads = ['Čas oběda', 'Tým', 'Hráči + Trenéři', 'Vydáno'];
+  const heads = ['Čas oběda', 'Tým', 'Hráči + Trenéři'];
   let cx = x;
   heads.forEach((h, i) => { (i >= 2 ? pg.center.bind(pg) : pg.text.bind(pg))(h, i >= 2 ? cx + cols[i] / 2 : cx + 3 * mm, y - headH / 2 - 3, 9.5, { b: true, color: WHITE }); cx += cols[i]; });
   y -= headH;
@@ -261,8 +261,6 @@ function pageLunch(pdf, D, m) {
         const nm = t?.name || '—';
         pg.text(nm, x + cols[0] + rowH, yb + rowH / 2 - 3.5, pg.fit(nm, 11, true, cols[1] - rowH - 3 * mm), { b: true });
         if (k) pg.line(x + cols[0], yb + rowH, x + cols[0] + cols[1], yb + rowH, GRID, 0.4);
-        const s = rowH * 0.55, vx = x + cols[0] + cols[1] + cols[2] + (cols[3] - s) / 2;
-        pg.box(vx, yb + (rowH - s) / 2, s, s, NAVY, 1);
       });
       const ox = x + cols[0] + cols[1], mid = y - h / 2;
       if (r.o?.ordered) {
@@ -290,7 +288,7 @@ function pageLunch(pdf, D, m) {
   if (missing) { y -= 5.5 * mm; pg.text(`Bez objednávky: ${missing} ${missing === 1 ? 'řádek' : 'řádky'} – počty lze dopsat ručně.`, x, y, 8.5, { color: ORANGE }); }
   y -= 6 * mm;
   pg.text('Hráči + Trenéři = počet objednaných obědů pro hráče a pro trenéry / realizační tým. Jídlo bude servírované po příchodu týmů.', x, y, 8, { color: GREY });
-  footer(pg, D, W, 'Obědová okna – pro restauraci a pořadatele.');
+  footer(pg, D, W, 'Obědová okna – do šaten.');
 }
 
 const logoCache = new Map(); // url -> bytes (v rámci jedné instance Workeru)

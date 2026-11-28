@@ -246,7 +246,7 @@ export async function renderSchedule(app, ctx, head) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="ob-jpg">Stáhnout JPEG</button><button class="btn" id="ob-pdf">Stáhnout PDF</button><button class="btn secondary" id="ob-show">Náhled</button></div>
     <div id="ob-prev" style="margin-top:10px"></div>
     <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b>A4 k tisku s objednávkami</b>
-      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení, součet porcí a políčko Vydáno.</div>
+      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení, a součet porcí – k vyvěšení v šatnách.</div>
       <button class="btn" id="ob-print" style="margin-top:8px">Stáhnout A4 PDF s objednávkami</button></div></section>`;
   const rz = async (kind, btn, what = 'rozpis') => {
     const label = btn.textContent; btn.disabled = true; btn.textContent = 'Vytvářím…';
