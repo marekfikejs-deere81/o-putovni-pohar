@@ -11,6 +11,8 @@ import { startOAuth, finishOAuth, gmailSend } from './gmail.js';
 import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges } from './results.js';
 import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction } from './mail.js';
 import { reportPdf } from './report.js';
+import { generatePrintForm, PRINT_FORMS } from './printforms.js';
+import { model as liveModel } from './results.js';
 import { savePropozicePdf, deletePropozicePdf, loadPropozicePdf, MAX_PDF } from './files.js';
 import fontRegular from '../fonts/DejaVuSans.ttf';
 import fontBold from '../fonts/DejaVuSans-Bold.ttf';
@@ -236,6 +238,26 @@ export default {
         const admin = await requireAdmin(request, env);
         const res = await withClient(env, ctx, (q) => deletePropozicePdf(q, `admin:${admin.email}`));
         return json(request, env, 200, res, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/admin/rucni-zapis' && request.method === 'GET') {
+        await requireAdmin(request, env);
+        const which = url.searchParams.get('list') || '';
+        if (!PRINT_FORMS[which]) throw new ApiError(404, 'Neznámý formulář.');
+        const base = `${env.PUBLIC_ORIGIN || 'https://www.vlasimskypohar.cz'}/`;
+        const loadImage = async (u) => {
+          const r = await fetch(new URL(u, base), { cf: { cacheTtl: 3600 } });
+          return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+        };
+        const m = await liveModel(db(env));
+        const bytes = await generatePrintForm(m, which, { regular: fontRegular, bold: fontBold }, loadImage);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf', ...SECURITY_HEADERS, ...corsHeaders(request, env),
+            'Content-Disposition': `attachment; filename="${PRINT_FORMS[which].file}"`,
+            'Cache-Control': 'no-store', 'X-Revision': String(m.revision),
+          },
+        });
       }
       if (url.pathname === '/api/report.pdf' && request.method === 'GET') {
         const r = await reportPdf(db(env), { regular: fontRegular, bold: fontBold });

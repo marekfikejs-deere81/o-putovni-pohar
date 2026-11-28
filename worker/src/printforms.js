@@ -1,0 +1,352 @@
+// Tiskové formuláře pro ruční zápis (Admin → Ruční zápis). Generují se vždy z aktuálních dat
+// (týmy, skupiny, rozpis), takže po změně názvu týmu nebo rozpisu je PDF hned aktuální.
+//  1 = obě křížové tabulky na A4 na výšku (desky na led)
+//  2 = křížová tabulka A, A4 na šířku (stěna)
+//  3 = křížová tabulka B, A4 na šířku (stěna)
+//  4 = utkání o umístění, A4 na výšku (stěna)
+//  vse = všechny 4 listy v jednom PDF
+import { PDFDocument, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { toHHMM } from '../../shared/schedule.js';
+
+const mm = 72 / 25.4;
+const A4P = [595.28, 841.89];
+const A4L = [841.89, 595.28];
+const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const NAVY = hex('#0b2a55'), BLUE = hex('#1f5fbf'), GREY = hex('#6b7280'), LINE = hex('#9aa3b2');
+const ORANGE = hex('#c2410c'), WHITE = rgb(1, 1, 1), BLACK = rgb(0, 0, 0);
+const DIAG = hex('#d5dbe5'), ZEBRA = hex('#f7f9fc'), GRID = hex('#8b97a8'), FRAME = hex('#5b6b82');
+const TITLE = 'Vánoční turnaj 2. tříd O putovní pohár · HC Rytíři Vlašim · 28. 12. 2026';
+
+export const PRINT_FORMS = {
+  1: { file: '1_krizove_tabulky_A+B_A4.pdf', title: 'Křížové tabulky A + B (A4 na výšku, desky)' },
+  2: { file: '2_krizova_tabulka_A_A4_sirka.pdf', title: 'Křížová tabulka A (A4 na šířku, stěna)' },
+  3: { file: '3_krizova_tabulka_B_A4_sirka.pdf', title: 'Křížová tabulka B (A4 na šířku, stěna)' },
+  4: { file: '4_utkani_o_umisteni_A4.pdf', title: 'Utkání o umístění (A4 na výšku, stěna)' },
+  vse: { file: 'rucni_zapis_vse.pdf', title: 'Všechny 4 listy v jednom PDF' },
+  obedy: { file: 'obedova_okna_s_objednavkami_A4.pdf', title: 'Obědová okna s objednávkami (A4)' },
+};
+
+/** Rozdělí název na dva řádky, pokud tým nemá line1/line2. */
+function lines(t) {
+  if (t.lines?.[0]) return [t.lines[0], t.lines[1] || ''];
+  const w = t.name.split(' ');
+  const h = Math.ceil(w.length / 2);
+  return [w.slice(0, h).join(' '), w.slice(h).join(' ')];
+}
+
+class Pg {
+  constructor(page, f, fb) { this.p = page; this.f = f; this.fb = fb; }
+  font(b) { return b ? this.fb : this.f; }
+  w(s, size, b) { return this.font(b).widthOfTextAtSize(String(s), size); }
+  text(s, x, y, size, { b = false, color = BLACK } = {}) { if (s) this.p.drawText(String(s), { x, y, size, font: this.font(b), color }); }
+  center(s, x, y, size, o = {}) { this.text(s, x - this.w(s, size, o.b) / 2, y, size, o); }
+  right(s, x, y, size, o = {}) { this.text(s, x - this.w(s, size, o.b), y, size, o); }
+  line(x1, y1, x2, y2, color, t = 0.6) { this.p.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: t, color }); }
+  fill(x, y, w, h, color) { this.p.drawRectangle({ x, y, width: w, height: h, color }); }
+  box(x, y, w, h, color, t = 0.8) { this.p.drawRectangle({ x, y, width: w, height: h, borderColor: color, borderWidth: t }); }
+  fit(s, size, b, max) { let z = size; while (z > 4 && this.w(s, z, b) > max) z -= 0.2; return z; }
+}
+
+function drawLogo(pg, img, x, y, h) {
+  if (!img) return;
+  const s = Math.min(h / img.width, h / img.height);
+  const w = img.width * s, hh = img.height * s;
+  pg.p.drawImage(img, { x: x + (h - w) / 2, y: y + (h - hh) / 2, width: w, height: hh });
+}
+
+function scoreLine(pg, x, y, w, label, fs) {
+  const L = fs * 1.25, bw = fs * 1.55, tail = fs * 0.65;
+  pg.text(label, x, y, fs * 0.8, { color: GREY });
+  const rem = w - L - bw - tail - fs * 0.4;
+  const colon = fs * 0.9, sw = (rem - colon) / 2, lx = x + L;
+  pg.line(lx, y - 1, lx + sw, y - 1, LINE);
+  pg.center(':', lx + sw + colon / 2, y, fs, { b: true });
+  pg.line(lx + sw + colon, y - 1, lx + rem, y - 1, LINE);
+  const bx = lx + rem + fs * 0.4;
+  pg.box(bx, y - fs * 0.4, bw, fs * 1.35, BLUE, 0.8);
+  pg.text('b', bx + bw + 2, y, fs * 0.7, { color: BLUE });
+}
+
+function crossTable(pg, D, g, x, top, width, rowH, fs, headH) {
+  const T = D.groups[g];
+  const teamW = width * 0.15, rest = width - teamW;
+  const totW = [rest * 0.095, rest * 0.058, rest * 0.058];
+  const cellW = (rest - totW.reduce((a, b) => a + b, 0)) / T.length;
+  pg.text(`Skupina ${g}`, x, top - fs * 1.4, fs * 1.5, { b: true, color: NAVY });
+  pg.right('Skóre i body zapisujte z pohledu týmu v řádku · body za poločas: výhra 2 · remíza 1 · prohra 0', x + width, top - fs * 1.4, fs * 0.75, { color: GREY });
+  const y0 = top - fs * 2.2;
+  pg.fill(x, y0 - headH, width, headH, NAVY);
+  pg.text('Tým', x + 4, y0 - headH / 2 - fs * 0.3, fs * 0.85, { b: true, color: WHITE });
+  let cx = x + teamW;
+  for (const t of T) {
+    const [l1, l2] = lines(t);
+    const z = Math.min(fs * 0.78, pg.fit(l1, fs * 0.78, true, cellW - 6), pg.fit(l2, fs * 0.78, true, cellW - 6));
+    pg.center(l1, cx + cellW / 2, y0 - headH / 2 + fs * 0.15, z, { b: true, color: WHITE });
+    pg.center(l2, cx + cellW / 2, y0 - headH / 2 - fs * 0.85, z, { b: true, color: WHITE });
+    cx += cellW;
+  }
+  [['Skóre', 'celkem'], ['Body', 'celkem'], ['Pořadí']].forEach((parts, k) => {
+    const w = totW[k];
+    pg.fill(cx, y0 - headH, w, headH, k === 2 ? ORANGE : BLUE);
+    const hf = Math.min(...parts.map((p) => pg.fit(p, fs * 0.75, true, w - 4)));
+    parts.forEach((p, i) => pg.center(p, cx + w / 2, y0 - headH / 2 + (parts.length / 2 - i - 0.8) * fs * 0.9, hf, { b: true, color: WHITE }));
+    cx += w;
+  });
+  let y = y0 - headH;
+  T.forEach((t, i) => {
+    const yb = y - rowH;
+    if (i % 2) pg.fill(x, yb, width, rowH, ZEBRA);
+    const lh = Math.min(rowH * 0.55, teamW * 0.3);
+    drawLogo(pg, D.logos.get(t.id), x + 3, yb + (rowH - lh) / 2, lh);
+    const tx = x + lh + 7;
+    const ls = lines(t);
+    const nf = Math.min(...ls.map((l) => pg.fit(l, fs * 0.95, true, teamW - lh - 10)));
+    pg.text(ls[0], tx, yb + rowH / 2 + fs * 0.15, nf, { b: true });
+    pg.text(ls[1], tx, yb + rowH / 2 - fs * 0.95, nf, { b: true });
+    pg.text(`${g}${t.slot}`, tx, yb + 3, fs * 0.65, { color: GREY });
+    let cx2 = x + teamW;
+    for (const o of T) {
+      if (o.id === t.id) {
+        pg.fill(cx2, yb, cellW, rowH, DIAG);
+        pg.line(cx2, yb, cx2 + cellW, yb + rowH, hex('#b8c0cc'));
+      } else {
+        const w = D.when.get([t.id, o.id].sort((a, b) => a - b).join('-'));
+        if (w) pg.text(`${w.start} · plocha ${w.rink}`, cx2 + 3, yb + rowH - fs * 0.8, fs * 0.62, { color: GREY });
+        const gap = (rowH - fs * 1.1) / 2.6;
+        scoreLine(pg, cx2 + 4, yb + rowH - fs * 1.1 - gap * 0.95, cellW - 8, '1.', fs);
+        scoreLine(pg, cx2 + 4, yb + rowH - fs * 1.1 - gap * 1.95, cellW - 8, '2.', fs);
+      }
+      cx2 += cellW;
+    }
+    const w0 = totW[0], my = yb + rowH * 0.42;
+    pg.line(cx2 + w0 * 0.1, my, cx2 + w0 * 0.43, my, LINE);
+    pg.center(':', cx2 + w0 / 2, my + 1, fs * 1.1, { b: true });
+    pg.line(cx2 + w0 * 0.57, my, cx2 + w0 * 0.9, my, LINE);
+    cx2 += w0;
+    totW.slice(1).forEach((w, k) => {
+      const s = Math.min(w * 0.72, rowH * 0.62);
+      pg.box(cx2 + (w - s) / 2, yb + (rowH - s) / 2, s, s, k === 0 ? BLUE : ORANGE, 1.2);
+      cx2 += w;
+    });
+    y = yb;
+  });
+  pg.box(x, y, width, y0 - y, FRAME, 0.8);
+  let yy = y0 - headH;
+  for (let i = 0; i < T.length; i++) { pg.line(x, yy, x + width, yy, GRID, 0.5); yy -= rowH; }
+  const xs = [];
+  for (let k = 0; k <= T.length; k++) xs.push(x + teamW + cellW * k);
+  let acc = xs[xs.length - 1];
+  for (const w of totW.slice(0, -1)) { acc += w; xs.push(acc); }
+  for (const xv of xs) pg.line(xv, y, xv, y0 - headH, GRID, 0.5);
+  pg.line(xs[T.length], y, xs[T.length], y0, NAVY, 1.4);
+  return y;
+}
+
+function header(pg, D, W, H, title, sub) {
+  pg.text(title, 12 * mm, H - 15 * mm, 15, { b: true, color: NAVY });
+  pg.text(sub || TITLE, 12 * mm, H - 20.5 * mm, 8.5, { color: GREY });
+  drawLogo(pg, D.homeLogo, W - 26 * mm, H - 23 * mm, 14 * mm);
+}
+function footer(pg, D, W, note) {
+  pg.text(note, 12 * mm, 7 * mm, 7, { color: GREY });
+  pg.right(`vytvořeno ${D.stamp} · verze ${D.revision} · www.vlasimskypohar.cz`, W - 12 * mm, 7 * mm, 7, { color: GREY });
+}
+const NOTE = '1., 2. = poločas · rámeček = body. Pořadí: body → vzájemný zápas → rozdíl branek → vstřelené → obdržené → los (3+ týmy: minitabulka).';
+
+function pageBoth(pdf, D) {
+  const [W, H] = A4P;
+  const pg = new Pg(pdf.addPage(A4P), D.f, D.fb);
+  header(pg, D, W, H, 'Křížové tabulky – zápis na ledě', `${TITLE} · podpis/odsouhlasení trenérů obou týmů`);
+  const x = 10 * mm, width = W - 20 * mm;
+  let y = crossTable(pg, D, 'A', x, H - 25 * mm, width, 21 * mm, 8.2, 10 * mm);
+  y = crossTable(pg, D, 'B', x, y - 7 * mm, width, 21 * mm, 8.2, 10 * mm);
+  pg.text(NOTE, x, y - 4 * mm, 7.5, { color: GREY });
+  footer(pg, D, W, 'Desky – zapsat po odsouhlasení trenéry obou týmů, pak přepsat do aplikace a na stěnu.');
+}
+
+function pageGroup(pdf, D, g) {
+  const [W, H] = A4L;
+  const pg = new Pg(pdf.addPage(A4L), D.f, D.fb);
+  header(pg, D, W, H, `Křížová tabulka – skupina ${g}`);
+  const y = crossTable(pg, D, g, 10 * mm, H - 26 * mm, W - 20 * mm, 29 * mm, 10.5, 13 * mm);
+  pg.text(NOTE, 10 * mm, y - 4 * mm, 7.5, { color: GREY });
+  footer(pg, D, W, `Skupina ${g} · průběžný zápis na stěnu`);
+}
+
+function pagePlacement(pdf, D) {
+  const [W, H] = A4P;
+  const pg = new Pg(pdf.addPage(A4P), D.f, D.fb);
+  header(pg, D, W, H, 'Utkání o umístění');
+  const x = 10 * mm, width = W - 20 * mm;
+  const n = D.placements.length || 1;
+  const boxH = Math.min(47 * mm, (H - 27 * mm - 16 * mm) / n - 5 * mm);
+  let y = H - 27 * mm;
+  for (const m of D.placements) {
+    const final = m.place === 1;
+    const accent = final ? ORANGE : NAVY;
+    pg.box(x, y - boxH, width, boxH, accent, final ? 1.6 : 0.9);
+    pg.fill(x, y - 8 * mm, width, 8 * mm, accent);
+    pg.text(final ? 'FINÁLE – o 1. místo' : `o ${m.place}. místo`, x + 4 * mm, y - 5.6 * mm, 11, { b: true, color: WHITE });
+    pg.right(`${m.from}–${m.to} · plocha ${m.rink}`, x + width - 4 * mm, y - 5.6 * mm, 9, { color: WHITE });
+    const ty = y - 17 * mm, tw = 70 * mm;
+    [m.homeSeed, m.awaySeed].forEach((seed, k) => {
+      const tx = x + 4 * mm + k * (tw + 16 * mm);
+      const lab = seed && /^\d[AB]$/.test(seed) ? `${seed[0]}. ze skupiny ${seed[1]}` : (seed || '');
+      pg.text(lab, tx, ty + 4.5 * mm, 8, { color: GREY });
+      pg.line(tx, ty - 1, tx + tw, ty - 1, BLACK, 0.7);
+    });
+    pg.center('×', x + 4 * mm + tw + 8 * mm, ty, 14, { b: true, color: accent });
+    const vx = x + 4 * mm + 2 * tw + 22 * mm;
+    pg.text('Vítěz', vx, ty + 4.5 * mm, 8, { color: GREY });
+    pg.line(vx, ty - 1, x + width - 4 * mm, ty - 1, accent, 1.2);
+    const ry = y - 30 * mm, cw = (width - 8 * mm) / 4;
+    [['1. poločas', true], ['2. poločas', true], ['Celkem', true], ['Nájezdy (při shodě bodů)', false]].forEach(([lab, pts], k) => {
+      const c0 = x + 4 * mm + k * cw;
+      const tot = lab === 'Celkem';
+      pg.text(lab, c0, ry + 4 * mm, 8, { b: tot, color: tot ? accent : NAVY });
+      pg.line(c0, ry - 1, c0 + 11 * mm, ry - 1, LINE);
+      pg.center(':', c0 + 13 * mm, ry, 11, { b: true });
+      pg.line(c0 + 15 * mm, ry - 1, c0 + 26 * mm, ry - 1, LINE);
+      pg.text('skóre', c0, ry - 4.5 * mm, 6.5, { color: GREY });
+      if (pts) {
+        const py = ry - 11 * mm;
+        pg.box(c0, py - 1.5 * mm, 9 * mm, 6 * mm, BLUE);
+        pg.center(':', c0 + 13 * mm, py, 11, { b: true });
+        pg.box(c0 + 17 * mm, py - 1.5 * mm, 9 * mm, 6 * mm, BLUE);
+        pg.text('body', c0 + 28 * mm, py, 6.5, { color: BLUE });
+      }
+    });
+    y -= boxH + 5 * mm;
+  }
+  pg.text('Body za poločas: výhra 2 · remíza 1 · prohra 0. Při shodě bodů rozhodují samostatné nájezdy (3 hráči, pak náhlá smrt).', x, y + 1 * mm, 7.5, { color: GREY });
+  footer(pg, D, W, 'Stěna – vedle rozpisu skupin. Týmy dopsat po skončení skupin.');
+}
+
+function pageLunch(pdf, D, m) {
+  const [W, H] = A4P;
+  const pg = new Pg(pdf.addPage(A4P), D.f, D.fb);
+  header(pg, D, W, H, 'Obědová okna', `${TITLE} · restaurace na zimním stadionu`);
+  const x = 12 * mm, width = W - 24 * mm;
+  let y = H - 30 * mm;
+  pg.text(`Stav objednávek k ${D.stamp}`, x, y, 9, { b: true, color: NAVY });
+  const menu = m.tournament?.lunch?.menu;
+  if (menu) pg.right(`Menu: ${menu}`.slice(0, 90), x + width, y, 8.5, { color: GREY });
+  y -= 6 * mm;
+  const teamById = new Map(m.teams.map((t) => [t.id, t]));
+  const orderOf = new Map();
+  for (const o of m.orders || []) for (const id of o.teams) orderOf.set(id, o);
+  const cols = [36 * mm, width - 36 * mm - 48 * mm - 22 * mm, 48 * mm, 22 * mm];
+  const headH = 9 * mm, rowH = 16 * mm;
+  pg.fill(x, y - headH, width, headH, NAVY);
+  const heads = ['Čas oběda', 'Tým', 'Hráči + Trenéři', 'Vydáno'];
+  let cx = x;
+  heads.forEach((h, i) => { (i >= 2 ? pg.center.bind(pg) : pg.text.bind(pg))(h, i >= 2 ? cx + cols[i] / 2 : cx + 3 * mm, y - headH / 2 - 3, 9.5, { b: true, color: WHITE }); cx += cols[i]; });
+  y -= headH;
+  let sumP = 0, sumS = 0, missing = 0;
+  const counted = new Set();
+  m.lunches.forEach((l, wi) => {
+    const ids = l.teams;
+    const top = y;
+    // spojit sousední týmy se společnou objednávkou (např. Vlašim A + B)
+    const runs = [];
+    ids.forEach((id) => { const o = orderOf.get(id); const last = runs[runs.length - 1]; if (last && o && last.o === o) last.ids.push(id); else runs.push({ o, ids: [id] }); });
+    if (wi % 2) pg.fill(x, y - rowH * ids.length, width, rowH * ids.length, ZEBRA);
+    for (const r of runs) {
+      const h = rowH * r.ids.length;
+      r.ids.forEach((id, k) => {
+        const t = teamById.get(id);
+        const yb = y - rowH * (k + 1);
+        drawLogo(pg, D.logos.get(id), x + cols[0] + 2 * mm, yb + 2 * mm, rowH - 4 * mm);
+        const nm = t?.name || '—';
+        pg.text(nm, x + cols[0] + rowH, yb + rowH / 2 - 3.5, pg.fit(nm, 11, true, cols[1] - rowH - 3 * mm), { b: true });
+        if (k) pg.line(x + cols[0], yb + rowH, x + cols[0] + cols[1], yb + rowH, GRID, 0.4);
+        const s = rowH * 0.55, vx = x + cols[0] + cols[1] + cols[2] + (cols[3] - s) / 2;
+        pg.box(vx, yb + (rowH - s) / 2, s, s, NAVY, 1);
+      });
+      const ox = x + cols[0] + cols[1], mid = y - h / 2;
+      if (r.o?.ordered) {
+        pg.center(`${r.o.players} + ${r.o.staff}`, ox + cols[2] / 2, mid - (r.ids.length > 1 ? 1 : 4), 15, { b: true, color: NAVY });
+        if (r.ids.length > 1) pg.center('společná objednávka', ox + cols[2] / 2, mid - 11, 7, { color: GREY });
+        if (!counted.has(r.o.key)) { counted.add(r.o.key); sumP += r.o.players; sumS += r.o.staff; }
+      } else {
+        missing += 1;
+        pg.line(ox + 8 * mm, mid - 4, ox + 20 * mm, mid - 4, LINE);
+        pg.center('+', ox + cols[2] / 2, mid - 3, 12, { b: true });
+        pg.line(ox + cols[2] - 20 * mm, mid - 4, ox + cols[2] - 8 * mm, mid - 4, LINE);
+        pg.center('neobjednáno', ox + cols[2] / 2, mid - 12, 6.5, { color: ORANGE });
+      }
+      y -= h;
+    }
+    pg.text(`${toHHMM(l.from)}–${toHHMM(l.to)}`, x + 3 * mm, top - (top - y) / 2 - 4, 12.5, { b: true, color: NAVY });
+    pg.line(x, y, x + width, y, FRAME, 0.8);
+  });
+  const tableTop = H - 36 * mm;
+  pg.box(x, y, width, tableTop - y, FRAME, 0.8);
+  cx = x;
+  for (const w of cols.slice(0, -1)) { cx += w; pg.line(cx, y, cx, tableTop - headH, GRID, 0.5); }
+  y -= 9 * mm;
+  pg.text(`Celkem objednáno: ${sumP} hráčů + ${sumS} trenérů = ${sumP + sumS} porcí`, x, y, 12, { b: true, color: NAVY });
+  if (missing) { y -= 5.5 * mm; pg.text(`Bez objednávky: ${missing} ${missing === 1 ? 'řádek' : 'řádky'} – počty lze dopsat ručně.`, x, y, 8.5, { color: ORANGE }); }
+  y -= 6 * mm;
+  pg.text('Hráči + Trenéři = počet objednaných obědů pro hráče a pro trenéry / realizační tým. Jídlo bude servírované po příchodu týmů.', x, y, 8, { color: GREY });
+  footer(pg, D, W, 'Obědová okna – pro restauraci a pořadatele.');
+}
+
+const logoCache = new Map(); // url -> bytes (v rámci jedné instance Workeru)
+
+/**
+ * @param m veřejný model (buildPublicModel)
+ * @param fonts { regular, bold } – bajty TTF
+ * @param loadImage async (url) => Uint8Array | null
+ */
+export async function generatePrintForm(m, which, fonts, loadImage, generatedAt = new Date()) {
+  if (!PRINT_FORMS[which]) throw new Error('Neznámý formulář.');
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  pdf.setTitle(`Ruční zápis – ${PRINT_FORMS[which].title}`);
+  pdf.setAuthor('HC Rytíři Vlašim');
+  const f = await pdf.embedFont(fonts.regular, { subset: true });
+  const fb = await pdf.embedFont(fonts.bold, { subset: true });
+
+  const teamById = new Map(m.teams.map((t) => [t.id, t]));
+  const groups = Object.fromEntries(['A', 'B'].map((g) => [g, (m.groups[g]?.order || []).map((id) => teamById.get(id)).filter(Boolean)]));
+  const blockOf = new Map();
+  for (const b of m.blocks) for (const id of b.games) blockOf.set(id, b);
+  const when = new Map();
+  const placements = [];
+  for (const x of m.matches) {
+    const b = blockOf.get(x.id);
+    if (!b) continue;
+    if (x.place === null) when.set([x.home, x.away].sort((a, c) => a - c).join('-'), { start: toHHMM(b.from), rink: x.rink });
+    else placements.push({ ...x, from: toHHMM(b.from), to: toHHMM(b.to), sort: b.from });
+  }
+  placements.sort((a, b) => a.sort - b.sort || a.rink.localeCompare(b.rink));
+
+  const need = String(which) === '4' ? [] : String(which) === 'obedy' ? m.lunches.flatMap((l) => l.teams).map((id) => teamById.get(id)).filter(Boolean) : [...groups.A, ...groups.B];
+  const home = m.teams.find((t) => /Vlašim/i.test(t.name));
+  const logos = new Map();
+  const embed = async (t) => {
+    const url = t?.logo?.web;
+    if (!url) return null;
+    try {
+      let bytes = logoCache.get(url);
+      if (bytes === undefined) { bytes = await loadImage(url); logoCache.set(url, bytes); }
+      if (!bytes) return null;
+      const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      return isPng ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+    } catch { return null; }
+  };
+  await Promise.all(need.map(async (t) => logos.set(t.id, await embed(t))));
+  const homeLogo = logos.get(home?.id) ?? await embed(home);
+
+  const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'short', timeStyle: 'short' }).format(generatedAt);
+  const D = { f, fb, groups, when, placements, logos, homeLogo, stamp, revision: m.revision };
+  const k = String(which);
+  if (k === '1' || k === 'vse') pageBoth(pdf, D);
+  if (k === '2' || k === 'vse') pageGroup(pdf, D, 'A');
+  if (k === '3' || k === 'vse') pageGroup(pdf, D, 'B');
+  if (k === '4' || k === 'vse') pagePlacement(pdf, D);
+  if (k === 'obedy') pageLunch(pdf, D, m);
+  return pdf.save();
+}

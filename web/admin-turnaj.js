@@ -244,7 +244,10 @@ export async function renderSchedule(app, ctx, head) {
     <section class="card"><h2>Obědová okna ke stažení</h2>
     <div class="muted">Aktuální časy obědů, týmy a odstupy od zápasů – pro restauraci a trenéry.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="ob-jpg">Stáhnout JPEG</button><button class="btn" id="ob-pdf">Stáhnout PDF</button><button class="btn secondary" id="ob-show">Náhled</button></div>
-    <div id="ob-prev" style="margin-top:10px"></div></section>`;
+    <div id="ob-prev" style="margin-top:10px"></div>
+    <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b>A4 k tisku s objednávkami</b>
+      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení, součet porcí a políčko Vydáno.</div>
+      <button class="btn" id="ob-print" style="margin-top:8px">Stáhnout A4 PDF s objednávkami</button></div></section>`;
   const rz = async (kind, btn, what = 'rozpis') => {
     const label = btn.textContent; btn.disabled = true; btn.textContent = 'Vytvářím…';
     try {
@@ -263,6 +266,12 @@ export async function renderSchedule(app, ctx, head) {
   document.getElementById('ob-jpg').onclick = (e) => rz('jpg', e.target, 'obedy');
   document.getElementById('ob-pdf').onclick = (e) => rz('pdf', e.target, 'obedy');
   document.getElementById('ob-show').onclick = (e) => rz('show', e.target, 'obedy');
+  document.getElementById('ob-print').onclick = async (e) => {
+    const b = e.target, label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
+    try { await ctx.download('/api/admin/rucni-zapis?list=obedy', 'obedova_okna_s_objednavkami_A4.pdf'); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
+    catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+    b.disabled = false;
+  };
   const f = document.getElementById('sf');
   if (shiftPreview) { f.blockId.value = String(shiftPreview.blockId); f.mode.value = shiftPreview.mode; f.minutes.value = String(shiftPreview.minutes); }
   f.onsubmit = async (e) => {
@@ -390,4 +399,33 @@ export async function renderAudit(app, ctx, head) {
     <div class="tablewrap"><table class="stack"><thead><tr><th>Kdy</th><th>Co</th><th>Kdo</th><th class="hide-m">Detail</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="muted">${fmt(r.at)}</td><td><b>${esc(ACTION[r.action] || r.action)}</b></td><td class="muted">${esc(String(r.actor).replace(/^admin:/, ''))}</td><td class="hide-m muted">${short(r.before)}${r.before && r.after ? ' → ' : ''}${short(r.after)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
+}
+
+// ---------- Ruční zápis (tiskové formuláře) ----------
+const MANUAL_FORMS = [
+  ['1', '1_krizove_tabulky_A+B_A4.pdf', 'Křížové tabulky A + B', 'A4 na výšku · do desek na led, zápis po odsouhlasení trenérů'],
+  ['2', '2_krizova_tabulka_A_A4_sirka.pdf', 'Křížová tabulka – skupina A', 'A4 na šířku · na stěnu, průběžný zápis'],
+  ['3', '3_krizova_tabulka_B_A4_sirka.pdf', 'Křížová tabulka – skupina B', 'A4 na šířku · na stěnu, průběžný zápis'],
+  ['4', '4_utkani_o_umisteni_A4.pdf', 'Utkání o umístění', 'A4 na výšku · na stěnu, týmy se dopíší po skupinách'],
+  ['vse', 'rucni_zapis_vse.pdf', 'Všechny 4 listy v jednom PDF', 'pro tisk najednou'],
+];
+export async function renderManual(app, ctx, head) {
+  const { esc } = ctx;
+  app.innerHTML = `${ctx.tabs()}<div class="card">Načítání…</div>`;
+  try { await loadModel(ctx); } catch (e) { if (!e.silent) app.innerHTML = `${ctx.head()}<div class="banner err">${esc(e.message)}</div>`; return; }
+  app.innerHTML = `${ctx.head()}<section class="card"><h2>Ruční zápis – formuláře k tisku</h2>
+    <p class="muted">PDF se vytvoří vždy znovu při kliknutí z aktuálních dat turnaje (názvy a loga týmů, skupiny, časy a plochy zápasů). Po změně v záložkách Týmy nebo Rozpis stačí stáhnout znovu. Aktuální verze dat: <b>${M.revision}</b> – stejné číslo je v patičce vytištěného listu.</p>
+    ${MANUAL_FORMS.map(([k, f, t, d]) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap">
+      <div><b>${esc(t)}</b><div class="muted">${esc(d)}</div></div>
+      <button class="btn" data-print="${k}" data-file="${esc(f)}">Stáhnout PDF</button></div>`).join('')}
+  </section>`;
+  app.querySelectorAll('[data-print]').forEach((b) => {
+    b.onclick = async () => {
+      const label = b.textContent;
+      b.disabled = true; b.textContent = 'Vytvářím…';
+      try { await ctx.download(`/api/admin/rucni-zapis?list=${encodeURIComponent(b.dataset.print)}`, b.dataset.file); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
+      catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+      b.disabled = false;
+    };
+  });
 }

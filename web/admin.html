@@ -92,7 +92,7 @@
 <main id="app"><div class="card narrow">Načítání…</div></main>
 
 <script type="module">
-import { renderResults, renderOrder, renderSchedule, renderTeams, renderTips, renderAudit, renderPropozice } from './admin-turnaj.js';
+import { renderResults, renderOrder, renderSchedule, renderTeams, renderTips, renderAudit, renderPropozice, renderManual } from './admin-turnaj.js';
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const czk = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Kč`;
@@ -108,6 +108,25 @@ const rowPrice = (r) => r.players * prices.player + r.staff * prices.staff;
 let flash = null;
 let generated = null; // [{key,label,token}] – jen v paměti, po obnovení stránky zmizí
 let tab = 'vysledky';
+
+/** Stažení souboru s přihlášením (PDF z /api/admin/…). */
+async function download(path, filename) {
+  const headers = auth?.session ? { Authorization: `Bearer ${auth.session}` } : {};
+  let res;
+  try { res = await fetch(api + path, { headers, cache: 'no-store' }); }
+  catch { throw new Error('Nepodařilo se spojit se serverem.'); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && auth) { auth = null; store.set(null); flash = { t: 'warn', m: data.error || 'Přihlášení vypršelo.' }; renderLogin(); throw Object.assign(new Error(''), { silent: true }); }
+    throw new Error(data.error || 'Soubor se nepodařilo vytvořit.');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return { revision: res.headers.get('X-Revision') };
+}
 
 async function call(method, path, body) {
   const headers = {};
@@ -209,10 +228,10 @@ function renderReset(token) {
 // Krátký odkaz: na vlastní doméně https://www.vlasimskypohar.cz/obedy-xxxxxx
 const teamLink = (token) => `${location.origin}${location.pathname.replace(/admin\.html$/, '')}obedy-${token}`;
 
-const TABS = [['vysledky', 'Výsledky'], ['poradi', 'Pořadí a los'], ['rozpis', 'Rozpis'], ['obedy', 'Obědy'], ['posta', 'Pošta'], ['tymy', 'Týmy'], ['tipy', 'Tipy'], ['propozice', 'Propozice'], ['historie', 'Historie']];
+const TABS = [['vysledky', 'Výsledky'], ['rucni', 'Ruční zápis'], ['poradi', 'Pořadí a los'], ['rozpis', 'Rozpis'], ['obedy', 'Obědy'], ['posta', 'Pošta'], ['tymy', 'Týmy'], ['tipy', 'Tipy'], ['propozice', 'Propozice'], ['historie', 'Historie']];
 const tabsHtml = () => `<div class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
   <div class="muted" style="margin:-4px 0 10px"><a href="index.html" target="_blank">Veřejný web</a> · <a href="stadion.html" target="_blank">Stadion</a></div>`;
-const ctx = { call: (...a) => call(...a), api: () => api, tabs: () => tabsHtml(), esc, fmt, czk, flash: (t, m) => { flash = { t, m }; }, head: () => headHtml() };
+const ctx = { call: (...a) => call(...a), download: (...a) => download(...a), api: () => api, tabs: () => tabsHtml(), esc, fmt, czk, flash: (t, m) => { flash = { t, m }; }, head: () => headHtml() };
 const headHtml = () => `${banner()}${tabsHtml()}`;
 function wireTabs() {}
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderAdmin(); window.scrollTo(0, 0); } });
@@ -263,7 +282,7 @@ async function renderMail() {
 async function renderAdmin() {
   setHeader();
   if (tab === 'posta') return renderMail();
-  const T = { vysledky: renderResults, poradi: renderOrder, rozpis: renderSchedule, tymy: renderTeams, tipy: renderTips, propozice: renderPropozice, historie: renderAudit }[tab];
+  const T = { vysledky: renderResults, poradi: renderOrder, rozpis: renderSchedule, tymy: renderTeams, tipy: renderTips, propozice: renderPropozice, historie: renderAudit, rucni: renderManual }[tab];
   if (T) { await T(app, ctx, ''); return; }
   app.innerHTML = `<div class="card">Načítání objednávek…</div>`;
   let rows;
