@@ -237,41 +237,7 @@ export async function renderSchedule(app, ctx, head) {
       ${shiftPreview.lunches.length ? `<table><thead><tr><th>Oběd</th><th>Původně</th><th>Nově</th></tr></thead><tbody>${shiftPreview.lunches.map((l) => `<tr><td>${l.teams.map((t) => esc(team(t).code)).join(' + ')}</td><td>${rng(l.from[0], l.to[0])}</td><td><b>${l.freezeNow ? 'beze změny (už začal)' : rng(l.from[1], l.to[1])}</b></td></tr>`).join('')}</tbody></table>` : ''}
       <button class="btn" id="applyShift">Potvrdit posun</button> <button class="btn secondary" id="cancelShift">Zrušit</button></div>` : ''}
     </section>
-    <section class="card"><h2>Časový rozpis ke stažení</h2>
-    <div class="muted">Vytvoří aktuální rozpis (časy i dvojice podle aplikace) na stránku A4 – k tisku, na nástěnku nebo k rozeslání týmům.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="rz-jpg">Stáhnout JPEG</button><button class="btn" id="rz-pdf">Stáhnout PDF</button><button class="btn secondary" id="rz-show">Náhled</button></div>
-    <div id="rz-prev" style="margin-top:10px"></div></section>
-    <section class="card"><h2>Obědová okna ke stažení</h2>
-    <div class="muted">Aktuální časy obědů, týmy a odstupy od zápasů – pro restauraci a trenéry.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="ob-jpg">Stáhnout JPEG</button><button class="btn" id="ob-pdf">Stáhnout PDF</button><button class="btn secondary" id="ob-show">Náhled</button></div>
-    <div id="ob-prev" style="margin-top:10px"></div>
-    <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b>A4 k tisku s objednávkami</b>
-      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení, a součet porcí – k vyvěšení v šatnách.</div>
-      <button class="btn" id="ob-print" style="margin-top:8px">Stáhnout A4 PDF s objednávkami</button></div></section>`;
-  const rz = async (kind, btn, what = 'rozpis') => {
-    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Vytvářím…';
-    try {
-      const { scheduleFiles, download } = await import('./rozpis-export.js');
-      const f = await scheduleFiles(M, '', what);
-      const name = what === 'obedy' ? 'obedy-casova-okna-o-putovni-pohar-2026' : 'rozpis-o-putovni-pohar-2026';
-      if (kind === 'jpg') download(f.jpg, `${name}.jpg`);
-      else if (kind === 'pdf') download(f.pdf, `${name}.pdf`);
-      else { const img = new Image(); img.src = URL.createObjectURL(f.jpg); img.alt = 'Náhled'; img.style.cssText = 'width:100%;border:1px solid var(--line);border-radius:8px'; const p = document.getElementById(what === 'obedy' ? 'ob-prev' : 'rz-prev'); p.innerHTML = ''; p.append(img); }
-    } catch (e) { alert('Rozpis se nepodařilo vytvořit: ' + e.message); }
-    btn.disabled = false; btn.textContent = label;
-  };
-  document.getElementById('rz-jpg').onclick = (e) => rz('jpg', e.target);
-  document.getElementById('rz-pdf').onclick = (e) => rz('pdf', e.target);
-  document.getElementById('rz-show').onclick = (e) => rz('show', e.target);
-  document.getElementById('ob-jpg').onclick = (e) => rz('jpg', e.target, 'obedy');
-  document.getElementById('ob-pdf').onclick = (e) => rz('pdf', e.target, 'obedy');
-  document.getElementById('ob-show').onclick = (e) => rz('show', e.target, 'obedy');
-  document.getElementById('ob-print').onclick = async (e) => {
-    const b = e.target, label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
-    try { await ctx.download('/api/admin/rucni-zapis?list=obedy', 'obedova_okna_s_objednavkami_A4.pdf'); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
-    catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
-    b.disabled = false;
-  };
+    <section class="card"><div class="muted">Časový rozpis, obědová okna a formuláře k tisku jsou v záložce <a href="#" data-tab="stazeni">Ke stažení</a>.</div></section>`;
   const f = document.getElementById('sf');
   if (shiftPreview) { f.blockId.value = String(shiftPreview.blockId); f.mode.value = shiftPreview.mode; f.minutes.value = String(shiftPreview.minutes); }
   f.onsubmit = async (e) => {
@@ -401,7 +367,7 @@ export async function renderAudit(app, ctx, head) {
     </tbody></table></div></section>`;
 }
 
-// ---------- Ruční zápis (tiskové formuláře) ----------
+// ---------- Ke stažení: rozpis, obědová okna, ruční zápis ----------
 const MANUAL_FORMS = [
   ['1', '1_krizove_tabulky_A+B_A4.pdf', 'Křížové tabulky A + B', 'A4 na výšku · do desek na led, zápis po odsouhlasení trenérů'],
   ['2', '2_krizova_tabulka_A_A4_sirka.pdf', 'Křížová tabulka – skupina A', 'A4 na šířku · na stěnu, průběžný zápis'],
@@ -413,12 +379,23 @@ export async function renderManual(app, ctx, head) {
   const { esc } = ctx;
   app.innerHTML = `${ctx.tabs()}<div class="card">Načítání…</div>`;
   try { await loadModel(ctx); } catch (e) { if (!e.silent) app.innerHTML = `${ctx.head()}<div class="banner err">${esc(e.message)}</div>`; return; }
-  app.innerHTML = `${ctx.head()}<section class="card"><h2>Ruční zápis – formuláře k tisku</h2>
+  app.innerHTML = `${ctx.head()}<section class="card"><h2>Rozpis zápasů</h2>
+    <div class="muted">Vytvoří aktuální rozpis (časy i dvojice podle aplikace) na stránku A4 – k tisku, na nástěnku nebo k rozeslání týmům.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="rz-jpg">Stáhnout JPEG</button><button class="btn" id="rz-pdf">Stáhnout PDF</button><button class="btn secondary" id="rz-show">Náhled</button></div>
+    <div id="rz-prev" style="margin-top:10px"></div></section>
+    <section class="card"><h2>Ruční zápis – formuláře k tisku</h2>
     <p class="muted">PDF se vytvoří vždy znovu při kliknutí z aktuálních dat turnaje (názvy a loga týmů, skupiny, časy a plochy zápasů). Po změně v záložkách Týmy nebo Rozpis stačí stáhnout znovu. Aktuální verze dat: <b>${M.revision}</b> – stejné číslo je v patičce vytištěného listu.</p>
     ${MANUAL_FORMS.map(([k, f, t, d]) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap">
       <div><b>${esc(t)}</b><div class="muted">${esc(d)}</div></div>
       <button class="btn" data-print="${k}" data-file="${esc(f)}">Stáhnout PDF</button></div>`).join('')}
-  </section>`;
+  </section>
+    <section class="card"><h2>Obědová okna</h2>
+    <div class="muted">Aktuální časy obědů, týmy a odstupy od zápasů – pro restauraci a trenéry.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="ob-jpg">Stáhnout JPEG</button><button class="btn" id="ob-pdf">Stáhnout PDF</button><button class="btn secondary" id="ob-show">Náhled</button></div>
+    <div id="ob-prev" style="margin-top:10px"></div></section>
+    <section class="card"><h2>A4 k tisku s objednávkami</h2>
+      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení a součet porcí – k vyvěšení v šatnách.</div>
+      <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>`;
   app.querySelectorAll('[data-print]').forEach((b) => {
     b.onclick = async () => {
       const label = b.textContent;
@@ -428,4 +405,28 @@ export async function renderManual(app, ctx, head) {
       b.disabled = false;
     };
   });
+  const rz = async (kind, btn, what = 'rozpis') => {
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Vytvářím…';
+    try {
+      const { scheduleFiles, download } = await import('./rozpis-export.js');
+      const f = await scheduleFiles(M, '', what);
+      const name = what === 'obedy' ? 'obedy-casova-okna-o-putovni-pohar-2026' : 'rozpis-o-putovni-pohar-2026';
+      if (kind === 'jpg') download(f.jpg, `${name}.jpg`);
+      else if (kind === 'pdf') download(f.pdf, `${name}.pdf`);
+      else { const img = new Image(); img.src = URL.createObjectURL(f.jpg); img.alt = 'Náhled'; img.style.cssText = 'width:100%;border:1px solid var(--line);border-radius:8px'; const p = document.getElementById(what === 'obedy' ? 'ob-prev' : 'rz-prev'); p.innerHTML = ''; p.append(img); }
+    } catch (e) { alert('Rozpis se nepodařilo vytvořit: ' + e.message); }
+    btn.disabled = false; btn.textContent = label;
+  };
+  document.getElementById('rz-jpg').onclick = (e) => rz('jpg', e.target);
+  document.getElementById('rz-pdf').onclick = (e) => rz('pdf', e.target);
+  document.getElementById('rz-show').onclick = (e) => rz('show', e.target);
+  document.getElementById('ob-jpg').onclick = (e) => rz('jpg', e.target, 'obedy');
+  document.getElementById('ob-pdf').onclick = (e) => rz('pdf', e.target, 'obedy');
+  document.getElementById('ob-show').onclick = (e) => rz('show', e.target, 'obedy');
+  document.getElementById('ob-print').onclick = async (e) => {
+    const b = e.target, label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
+    try { await ctx.download('/api/admin/rucni-zapis?list=obedy', 'obedova_okna_s_objednavkami_A4.pdf'); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
+    catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+    b.disabled = false;
+  };
 }

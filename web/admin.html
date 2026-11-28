@@ -228,7 +228,7 @@ function renderReset(token) {
 // Krátký odkaz: na vlastní doméně https://www.vlasimskypohar.cz/obedy-xxxxxx
 const teamLink = (token) => `${location.origin}${location.pathname.replace(/admin\.html$/, '')}obedy-${token}`;
 
-const TABS = [['vysledky', 'Výsledky'], ['rucni', 'Ruční zápis'], ['poradi', 'Pořadí a los'], ['rozpis', 'Rozpis'], ['obedy', 'Obědy'], ['posta', 'Pošta'], ['tymy', 'Týmy'], ['tipy', 'Tipy'], ['propozice', 'Propozice'], ['historie', 'Historie']];
+const TABS = [['vysledky', 'Výsledky'], ['stazeni', 'Ke stažení'], ['poradi', 'Pořadí a los'], ['rozpis', 'Rozpis'], ['obedy', 'Obědy'], ['posta', 'Pošta'], ['tymy', 'Týmy'], ['tipy', 'Tipy'], ['propozice', 'Propozice'], ['historie', 'Historie']];
 const tabsHtml = () => `<div class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
   <div class="muted" style="margin:-4px 0 10px"><a href="index.html" target="_blank">Veřejný web</a> · <a href="stadion.html" target="_blank">Stadion</a></div>`;
 const ctx = { call: (...a) => call(...a), download: (...a) => download(...a), api: () => api, tabs: () => tabsHtml(), esc, fmt, czk, flash: (t, m) => { flash = { t, m }; }, head: () => headHtml() };
@@ -282,7 +282,7 @@ async function renderMail() {
 async function renderAdmin() {
   setHeader();
   if (tab === 'posta') return renderMail();
-  const T = { vysledky: renderResults, poradi: renderOrder, rozpis: renderSchedule, tymy: renderTeams, tipy: renderTips, propozice: renderPropozice, historie: renderAudit, rucni: renderManual }[tab];
+  const T = { vysledky: renderResults, poradi: renderOrder, rozpis: renderSchedule, tymy: renderTeams, tipy: renderTips, propozice: renderPropozice, historie: renderAudit, stazeni: renderManual }[tab];
   if (T) { await T(app, ctx, ''); return; }
   app.innerHTML = `<div class="card">Načítání objednávek…</div>`;
   let rows;
