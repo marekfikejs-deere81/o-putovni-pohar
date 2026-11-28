@@ -8,6 +8,7 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { toHHMM } from '../../shared/schedule.js';
+import { lunchGaps } from '../../shared/lunch-gaps.js';
 
 const mm = 72 / 25.4;
 const A4P = [595.28, 841.89];
@@ -236,14 +237,20 @@ function pageLunch(pdf, D, m) {
   const teamById = new Map(m.teams.map((t) => [t.id, t]));
   const orderOf = new Map();
   for (const o of m.orders || []) for (const id of o.teams) orderOf.set(id, o);
-  const cols = [38 * mm, width - 38 * mm - 52 * mm, 52 * mm];
-  const headH = 9 * mm, rowH = 16 * mm;
+  const cols = [26 * mm, width - 26 * mm - 66 * mm - 36 * mm, 22 * mm, 22 * mm, 22 * mm, 36 * mm];
+  const OX = cols.slice(0, 5).reduce((a, b) => a + b, 0);
+  const headH = 12 * mm, rowH = 15 * mm;
   pg.fill(x, y - headH, width, headH, NAVY);
-  const heads = ['Čas oběda', 'Tým', 'Hráči + Trenéři'];
+  const heads = [['Čas oběda'], ['Tým'], ['Konec', 'předchozího', 'zápasu'], ['Další', 'zápas'], ['Odstup', 'oběd → zápas'], ['Hráči +', 'Trenéři']];
   let cx = x;
-  heads.forEach((h, i) => { (i >= 2 ? pg.center.bind(pg) : pg.text.bind(pg))(h, i >= 2 ? cx + cols[i] / 2 : cx + 3 * mm, y - headH / 2 - 3, 9.5, { b: true, color: WHITE }); cx += cols[i]; });
+  heads.forEach((h, i) => {
+    const hf = i >= 2 ? 7.5 : 9.5;
+    h.forEach((ln, k) => { const yy = y - headH / 2 - 3 - (k - (h.length - 1) / 2) * (hf + 1.5); if (i >= 2) pg.center(ln, cx + cols[i] / 2, yy, hf, { b: true, color: WHITE }); else pg.text(ln, cx + 3 * mm, yy, hf, { b: true, color: WHITE }); });
+    cx += cols[i];
+  });
   y -= headH;
   let sumP = 0, sumS = 0, missing = 0;
+  const nameSize = Math.min(11, ...m.lunches.flatMap((l) => l.teams).map((id) => pg.fit(teamById.get(id)?.name || '—', 11, true, cols[1] - rowH - 3 * mm)));
   const counted = new Set();
   m.lunches.forEach((l, wi) => {
     const ids = l.teams;
@@ -259,24 +266,32 @@ function pageLunch(pdf, D, m) {
         const yb = y - rowH * (k + 1);
         drawLogo(pg, D.logos.get(id), x + cols[0] + 2 * mm, yb + 2 * mm, rowH - 4 * mm);
         const nm = t?.name || '—';
-        pg.text(nm, x + cols[0] + rowH, yb + rowH / 2 - 3.5, pg.fit(nm, 11, true, cols[1] - rowH - 3 * mm), { b: true });
-        if (k) pg.line(x + cols[0], yb + rowH, x + cols[0] + cols[1], yb + rowH, GRID, 0.4);
+        pg.text(nm, x + cols[0] + rowH, yb + rowH / 2 - 3.5, nameSize, { b: true });
+        if (k) pg.line(x + cols[0], yb + rowH, x + OX, yb + rowH, GRID, 0.4);
+        const gp = lunchGaps(m, [id], l);
+        let gx = x + cols[0] + cols[1];
+        [gp.prevEnd === null ? '–' : toHHMM(gp.prevEnd), gp.nextStart === null ? '–' : toHHMM(gp.nextStart), gp.after === null ? '–' : `${gp.after} min`].forEach((v, j) => {
+          pg.center(v, gx + cols[2 + j] / 2, yb + rowH / 2 - 3.5, 10.5, { b: j === 2, color: j === 2 ? NAVY : BLACK });
+          gx += cols[2 + j];
+        });
       });
-      const ox = x + cols[0] + cols[1], mid = y - h / 2;
+      const ox = x + OX, mid = y - h / 2;
       if (r.o?.ordered) {
-        pg.center(`${r.o.players} + ${r.o.staff}`, ox + cols[2] / 2, mid - (r.ids.length > 1 ? 1 : 4), 15, { b: true, color: NAVY });
-        if (r.ids.length > 1) pg.center('společná objednávka', ox + cols[2] / 2, mid - 11, 7, { color: GREY });
+        pg.center(`${r.o.players} + ${r.o.staff}`, ox + cols[5] / 2, mid - (r.ids.length > 1 ? 1 : 4.5), 14, { b: true, color: NAVY });
+        if (r.ids.length > 1) pg.center('společná objednávka', ox + cols[5] / 2, mid - 11, 6.5, { color: GREY });
         if (!counted.has(r.o.key)) { counted.add(r.o.key); sumP += r.o.players; sumS += r.o.staff; }
       } else {
         missing += 1;
-        pg.line(ox + 8 * mm, mid - 4, ox + 20 * mm, mid - 4, LINE);
-        pg.center('+', ox + cols[2] / 2, mid - 3, 12, { b: true });
-        pg.line(ox + cols[2] - 20 * mm, mid - 4, ox + cols[2] - 8 * mm, mid - 4, LINE);
-        pg.center('neobjednáno', ox + cols[2] / 2, mid - 12, 6.5, { color: ORANGE });
+        pg.line(ox + 5 * mm, mid - 4, ox + 15 * mm, mid - 4, LINE);
+        pg.center('+', ox + cols[5] / 2, mid - 3, 12, { b: true });
+        pg.line(ox + cols[5] - 15 * mm, mid - 4, ox + cols[5] - 5 * mm, mid - 4, LINE);
+        pg.center('neobjednáno', ox + cols[5] / 2, mid - 12, 6.5, { color: ORANGE });
       }
       y -= h;
     }
-    pg.text(`${toHHMM(l.from)}–${toHHMM(l.to)}`, x + 3 * mm, top - (top - y) / 2 - 4, 12.5, { b: true, color: NAVY });
+    const cm = top - (top - y) / 2;
+    pg.center(toHHMM(l.from), x + cols[0] / 2, cm + 3, 13, { b: true, color: NAVY });
+    pg.center(`– ${toHHMM(l.to)}`, x + cols[0] / 2, cm - 11, 11, { b: true, color: NAVY });
     pg.line(x, y, x + width, y, FRAME, 0.8);
   });
   const tableTop = H - 36 * mm;
@@ -287,7 +302,7 @@ function pageLunch(pdf, D, m) {
   pg.text(`Celkem objednáno: ${sumP} hráčů + ${sumS} trenérů = ${sumP + sumS} porcí`, x, y, 12, { b: true, color: NAVY });
   if (missing) { y -= 5.5 * mm; pg.text(`Bez objednávky: ${missing} ${missing === 1 ? 'řádek' : 'řádky'} – počty lze dopsat ručně.`, x, y, 8.5, { color: ORANGE }); }
   y -= 6 * mm;
-  pg.text('Hráči + Trenéři = počet objednaných obědů pro hráče a pro trenéry / realizační tým. Jídlo bude servírované po příchodu týmů.', x, y, 8, { color: GREY });
+  pg.text('Odstup = čas od konce oběda do dalšího zápasu. Hráči + Trenéři = objednané obědy pro hráče a pro trenéry / realizační tým. Jídlo bude servírované po příchodu týmů.', x, y, 8, { color: GREY });
   footer(pg, D, W, 'Obědová okna – do šaten.');
 }
 

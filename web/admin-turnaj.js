@@ -394,7 +394,7 @@ export async function renderManual(app, ctx, head) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="ob-jpg">Stáhnout JPEG</button><button class="btn" id="ob-pdf">Stáhnout PDF</button><button class="btn secondary" id="ob-show">Náhled</button></div>
     <div id="ob-prev" style="margin-top:10px"></div></section>
     <section class="card"><h2>A4 k tisku s objednávkami</h2>
-      <div class="muted">Obědová okna se sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení a součet porcí – k vyvěšení v šatnách.</div>
+      <div class="muted">Obědová okna s koncem předchozího zápasu, dalším zápasem, odstupem oběd → zápas a sloupcem Hráči + Trenéři (např. 12 + 3) podle objednávek v okamžiku stažení – k vyvěšení v šatnách.</div>
       <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>`;
   app.querySelectorAll('[data-print]').forEach((b) => {
     b.onclick = async () => {
