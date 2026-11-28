@@ -48,7 +48,7 @@ test('Cena a e-mail: 12 × 140 + 3 × 150 = 2 130 Kč, oběd, bez poznámky', ()
     { from: 745, to: 765 });
   assert.match(m.subject, /^Objednávka obědů – HC Lev Benešov/);
   for (const s of ['Celkem porcí: 15', `12 × 140${NB}Kč = 1${NB}680${NB}Kč`, `3 × 150${NB}Kč = 450${NB}Kč`,
-    `Celková cena: 2${NB}130${NB}Kč`, '12:25–12:45', 'pondělí 28. 12. 2026', 'závazná']) assert.ok(m.body.includes(s), s);
+    `Celková cena: 2${NB}130${NB}Kč`, '12:25–12:45', 'pondělí 28. 12. 2026', 'závazná', 'Restauraci Na zimáku lze platit platební kartou']) assert.ok(m.body.includes(s), s);
   assert.ok(!/Poznámka|nemá se objevit/.test(m.body));
 });
 

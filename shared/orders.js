@@ -54,6 +54,7 @@ export function confirmationMail(order, t, lunch) {
     `Realizační tým: ${order.staff} × ${czk(t.prices.staff)} = ${czk(order.staff * t.prices.staff)}`,
     `Celkem porcí: ${portions(order)}`,
     `Celková cena: ${czk(totalPrice(order, t.prices))}`,
+    `Platba: v Restauraci Na zimáku lze platit platební kartou.`,
     ``,
     `Menu: ${t.menu}`,
     ``,
