@@ -198,3 +198,33 @@ for i, fn in [(3, design3)]:
     c.setTitle('Leták A5 – www.vlasimskypohar.cz')
     fn(c); c.showPage(); c.save()
     print(path)
+
+# ---------------- 2 letáky na A4 na šířku s naznačením střihu ----------------
+from reportlab.lib.pagesizes import A4, landscape
+LW, LH = landscape(A4)
+path2 = os.path.join(OUT, 'letak_2xA5_na_A4.pdf')
+c = canvas.Canvas(path2, pagesize=landscape(A4))
+c.setTitle('Leták A5 – 2× na A4')
+margin = 5 * mm                      # okraj, který tiskárna obvykle nepotiskne
+sc = (LH - 2 * margin) / H           # ~95 %
+fw, fh = W * sc, H * sc
+gap = (LW - 2 * fw) / 4
+xs = [gap, LW / 2 + gap]
+for x0 in xs:
+    c.saveState(); c.translate(x0, margin); c.scale(sc, sc)
+    p = c.beginPath(); p.rect(0, 0, W, H); c.clipPath(p, stroke=0, fill=0)
+    design3(c); c.restoreState()
+    # rohové značky ořezu
+    c.setStrokeColor(HexColor('#9aa3b2')); c.setLineWidth(0.4); L = 3 * mm
+    for (cx, cy, dx, dy) in [(x0, margin, -1, -1), (x0 + fw, margin, 1, -1), (x0, margin + fh, -1, 1), (x0 + fw, margin + fh, 1, 1)]:
+        c.line(cx + dx * 1 * mm, cy, cx + dx * (1 * mm + L), cy)
+        c.line(cx, cy + dy * 1 * mm, cx, cy + dy * (1 * mm + L))
+# střih uprostřed
+c.setStrokeColor(HexColor('#9aa3b2')); c.setLineWidth(0.5); c.setDash(3, 2.5)
+c.line(LW / 2, 0, LW / 2, LH)
+c.setDash()
+c.setFillColor(white); c.rect(LW / 2 - 2.6 * mm, LH - 13 * mm, 5.2 * mm, 7 * mm, stroke=0, fill=1)
+c.setFont('D', 12); c.setFillColor(HexColor('#6b7280'))
+c.saveState(); c.translate(LW / 2 + 2.1 * mm, LH - 12 * mm); c.rotate(-90); c.drawString(0, 0, '✂'); c.restoreState()
+c.showPage(); c.save()
+print(path2)
