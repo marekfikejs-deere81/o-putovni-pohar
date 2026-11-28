@@ -183,8 +183,82 @@ function stadiumPanel(group, next, minute, standings) {
   return parts.join('') + '</svg>';
 }
 
+// ?test=1 – testovací rotace po 5 s s náhodnými výsledky (nikdy se neukládají, skutečná data se nemění):
+// křížová A, křížová B, pořadí A, pořadí B – každá prázdná / z poloviny / celá; pak 5× „Na ledě“ se všemi logy.
+const TEST = new URLSearchParams(location.search).has('test');
+let testSeed = null;
+function testPlan() {
+  if (testSeed && testSeed.teams === data.tables.map((t) => t.ids.join()).join('|')) return testSeed;
+  const rnd = () => [0, 0, 1, 1, 1, 2, 2, 3, 4][Math.floor(Math.random() * 9)];
+  const fake = {};
+  for (const t of data.tables) for (const k of t.games) fake[k] = [[rnd(), rnd()], [rnd(), rnd()]];
+  const games = data.blocks.filter((b) => b.games.length && b.games.every((k) => !data.matches[k].place));
+  // 5 bloků tak, aby se ukázalo co nejvíc různých týmů (hladově: vždy blok s nejvíc novými logy)
+  const pick = [], seen = new Set(), teamsOf = (b) => b.games.flatMap((k) => [data.matches[k].a, data.matches[k].b]);
+  while (pick.length < 5 && pick.length < games.length) {
+    let best = null, bestNew = -1;
+    for (const b of games) { if (pick.includes(b)) continue; const nw = teamsOf(b).filter((id) => !seen.has(id)).length; if (nw > bestNew) { best = b; bestNew = nw; } }
+    pick.push(best); teamsOf(best).forEach((id) => seen.add(id));
+  }
+  pick.sort((x, y) => x.from - y.from);
+  const slides = [];
+  for (const [g, standings] of [[0, false], [1, false], [0, true], [1, true]]) for (const fill of [0, 0.5, 1]) slides.push({ kind: 'panel', g, standings, fill });
+  pick.forEach((b, i) => slides.push({ kind: 'match', b, halves: [0, 1, 0, 1, 2][i] }));
+  testSeed = { teams: data.tables.map((t) => t.ids.join()).join('|'), fake, slides };
+  return testSeed;
+}
+function withFake(fill, halves = 2, only = null) {
+  const T = testPlan(), matches = data.matches.map((m) => m && { ...m, periods: [] });
+  for (const t of data.tables) {
+    const n = Math.round(t.games.length * fill);
+    t.games.forEach((k, i) => { if (i < n) matches[k].periods = T.fake[k].slice(0, halves); });
+  }
+  if (only) for (const k of only.games) if (matches[k] && T.fake[k]) matches[k].periods = T.fake[k].slice(0, halves);
+  const tables = data.tables.map((t) => {
+    const stat = Object.fromEntries(t.ids.map((id) => [id, { id, p: 0, f: 0, a: 0 }]));
+    for (const k of t.games) for (const [x, y] of matches[k].periods) {
+      const A = stat[matches[k].a], B = stat[matches[k].b];
+      A.f += x; A.a += y; B.f += y; B.a += x;
+      if (x > y) A.p += 2; else if (x < y) B.p += 2; else { A.p++; B.p++; }
+    }
+    const rank = Object.values(stat).sort((u, v) => v.p - u.p || (v.f - v.a) - (u.f - u.a) || v.f - u.f).map((r, i) => ({ ...r, rank: i + 1 }));
+    const started = t.games.some((k) => matches[k].periods.length);
+    return { ...t, rank: started ? rank : t.ids.map((id, i) => ({ id, rank: i + 1, p: 0, f: 0, a: 0 })), started };
+  });
+  return { ...data, matches, tables };
+}
+function testTick() {
+  const T = testPlan(), step = Math.floor((Date.now() - start) / 5000) % T.slides.length, sl = T.slides[step];
+  const key = ['test', version, step].join(':'); if (key === lastKey) return; lastKey = key;
+  const real = data;
+  const ice = real.blocks.find((e) => !e.games.length && !e.last) || real.blocks[0];
+  let html, header, next, minute, cross = false, match = false;
+  if (sl.kind === 'panel') {
+    data = withFake(sl.fill); minute = ice.from;
+    next = data.blocks.find((x) => x.from > ice.from && x.games.length);
+    html = stadiumPanel(sl.g, next, minute, sl.standings); cross = true;
+    header = (sl.standings ? 'Pořadí' : 'Křížová') + ' · skupina ' + 'AB'[sl.g];
+  } else {
+    data = withFake(0, sl.halves, sl.b); minute = sl.b.from;
+    const i = data.blocks.indexOf(data.blocks.find((x) => x.from === sl.b.from));
+    next = data.blocks[i + 1];
+    html = '<div class="duel">' + rink(data.blocks[i], 'A') + rink(data.blocks[i], 'B') + '</div>'; match = true;
+    header = time(sl.b.from) + '–' + time(sl.b.to) + '  ·  Na ledě';
+  }
+  document.body.classList.toggle('match', match); document.body.classList.toggle('cross', cross);
+  el('clock').textContent = time(Math.floor(minute));
+  el('head').textContent = 'TEST · ' + header; el('screen').innerHTML = html;
+  el('next').innerHTML = upcoming(next, minute, DAY, cross);
+  data = real;
+  let badge = el('testbadge');
+  if (!badge) { badge = document.createElement('div'); badge.id = 'testbadge'; badge.style.cssText = 'position:fixed;right:.6vw;bottom:.6vh;z-index:9;font:700 min(2.2vh,1.4vw) system-ui,sans-serif;color:#fff;background:rgba(200,16,46,.85);padding:.3vh .6vw;border-radius:.5vh'; document.body.appendChild(badge); }
+  const what = sl.kind === 'panel' ? `${sl.standings ? 'Průběžné výsledky' : 'Křížová'} ${'AB'[sl.g]} · ${['prázdná', 'z poloviny', 'plná'][[0, 0.5, 1].indexOf(sl.fill)]}` : `Na ledě ${step - 11}/5`;
+  badge.textContent = `TEST ${step + 1}/${T.slides.length} · ${what}`;
+}
+
 function tick() {
   if (!data) return;
+  if (TEST) return testTick();
   const { day, sec } = timer(Date.now() + offset), blocks = data.blocks, minute = sec / 60;
   const i = day === DAY ? blocks.findIndex((b) => b.from <= minute && minute < b.to) : -1, b = blocks[i], after = day > DAY || (day === DAY && minute >= blocks.at(-1).to);
   // Úprava ledu: 0–9 s křížová A, 10–19 křížová B, 20–29 pořadí A, 30–39 pořadí B (z uplynulého času bloku – refresh naváže)
