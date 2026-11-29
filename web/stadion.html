@@ -28,7 +28,7 @@ body.match{grid-template-rows:6vh minmax(0,1fr) 21vh}
 
 
 .legend,.cross .sheet h1{display:none}.cross .legend{display:flex;align-items:center;gap:.55vw;font-size:min(3.1vh,2.2vw)}.legend i{width:1em;height:1em;border-radius:.14em;margin-left:.6vw}.win{background:#14853c}.loss{background:#b22424}.draw{background:#494949}.cross #head{font-size:min(5.4vh,3.4vw)}.cross header{padding:0 2.4vw}.cross header time{font-size:min(6vh,4vw)}.cross main{padding:.4vh 2vw 3vh}.cross .matrix{height:100%;border-collapse:separate;border-spacing:.65vw .8vh}.cross .matrix th,.cross .matrix td{border:0;padding:0}.cross .matrix th:first-child{width:13%;text-align:left}.cross .matrix th{font-size:min(5.1vh,3.4vw)}.cross .matrix th .teamcode{font-size:inherit}.matrix .teamcode::before{content:"";display:inline-block;width:.28em;height:.92em;margin-right:.24em;background:var(--team);vertical-align:-.04em;border-radius:.06em}.matrix tr:first-child{height:10%}.matrix .self{border-radius:.7vh}.tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5vw}.tile{position:relative;border-radius:.65vh;overflow:hidden;display:grid;place-items:center}.tile.empty{background:#151515;color:#aaa}.tile svg{position:absolute;inset:4%;width:92%;height:92%}.tile text{fill:white;font:800 100px system-ui,sans-serif;text-anchor:middle}.cross footer .teamcode{color:var(--team);font-weight:850}
-body.cross{display:block}.cross main{height:100%;width:100%;padding:0}.cross main>svg{display:block;width:100%;height:100%}.cross footer,.cross header{display:none}.cross header:has(#signal:not(:empty)){display:block;position:absolute;top:0;z-index:1}.cross header #head,.cross header .legend,.cross header time{display:none}
+body.cross{display:block}.cross main{height:100%;width:100%;padding:0}.cross main>svg,.cross main>img{display:block;width:100%;height:100%}.cross main>img{object-fit:contain}.cross footer,.cross header{display:none}.cross header:has(#signal:not(:empty)){display:block;position:absolute;top:0;z-index:1}.cross header #head,.cross header .legend,.cross header time{display:none}
 </style><header><span id="head">HC Rytíři Vlašim</span><span class="legend"><i class="win"></i> výhra <i class="draw"></i> remíza <i class="loss"></i> prohra</span><span class="signal" id="signal"></span><time id="clock"></time></header><main id="screen"><div class="center">Načítání rozpisu…</div></main><footer id="next"></footer><button id="full">Celá obrazovka</button><script type="module">
 // Stadionová obrazovka 1600×960. Vzhled z prototypu; data z /api/public (stejná revize jako mobilní web).
 // Opravy proti prototypu: žádné dodatečné odstraňování bílé ze znaků (dodaná stadionová PNG jsou schválená),
@@ -184,7 +184,7 @@ function stadiumPanel(group, next, minute, standings) {
 }
 
 // ?test=1 – testovací rotace po 5 s s náhodnými výsledky (nikdy se neukládají, skutečná data se nemění):
-// křížová A, křížová B, pořadí A, pořadí B – každá prázdná / z poloviny / celá; pak 5× „Na ledě“ se všemi logy.
+// QR kód portálu, křížová A, křížová B, pořadí A, pořadí B – každá prázdná / z poloviny / celá; pak 5× „Na ledě“ se všemi logy.
 const TEST = new URLSearchParams(location.search).has('test');
 let testSeed = null;
 function testPlan() {
@@ -201,7 +201,7 @@ function testPlan() {
     pick.push(best); teamsOf(best).forEach((id) => seen.add(id));
   }
   pick.sort((x, y) => x.from - y.from);
-  const slides = [];
+  const slides = [{ kind: 'qr' }];
   for (const [g, standings] of [[0, false], [1, false], [0, true], [1, true]]) for (const fill of [0, 0.5, 1]) slides.push({ kind: 'panel', g, standings, fill });
   pick.forEach((b, i) => slides.push({ kind: 'match', b, halves: [0, 1, 0, 1, 2][i] }));
   testSeed = { teams: data.tables.map((t) => t.ids.join()).join('|'), fake, slides };
@@ -233,7 +233,9 @@ function testTick() {
   const real = data;
   const ice = real.blocks.find((e) => !e.games.length && !e.last) || real.blocks[0];
   let html, header, next, minute, cross = false, match = false;
-  if (sl.kind === 'panel') {
+  if (sl.kind === 'qr') {
+    html = '<img src="stadion-qr.png" alt="QR kód www.vlasimskypohar.cz">'; cross = true; minute = ice.from; header = 'QR kód';
+  } else if (sl.kind === 'panel') {
     data = withFake(sl.fill); minute = ice.from;
     next = data.blocks.find((x) => x.from > ice.from && x.games.length);
     html = stadiumPanel(sl.g, next, minute, sl.standings); cross = true;
@@ -252,7 +254,7 @@ function testTick() {
   data = real;
   let badge = el('testbadge');
   if (!badge) { badge = document.createElement('div'); badge.id = 'testbadge'; badge.style.cssText = 'position:fixed;right:.6vw;bottom:.6vh;z-index:9;font:700 min(2.2vh,1.4vw) system-ui,sans-serif;color:#fff;background:rgba(200,16,46,.85);padding:.3vh .6vw;border-radius:.5vh'; document.body.appendChild(badge); }
-  const what = sl.kind === 'panel' ? `${sl.standings ? 'Průběžné výsledky' : 'Křížová'} ${'AB'[sl.g]} · ${['prázdná', 'z poloviny', 'plná'][[0, 0.5, 1].indexOf(sl.fill)]}` : `Na ledě ${step - 11}/5`;
+  const what = sl.kind === 'qr' ? 'QR kód – portál' : sl.kind === 'panel' ? `${sl.standings ? 'Průběžné výsledky' : 'Křížová'} ${'AB'[sl.g]} · ${['prázdná', 'z poloviny', 'plná'][[0, 0.5, 1].indexOf(sl.fill)]}` : `Na ledě ${T.slides.slice(0, step + 1).filter((x) => x.kind === 'match').length}/5`;
   badge.textContent = `TEST ${step + 1}/${T.slides.length} · ${what}`;
 }
 
