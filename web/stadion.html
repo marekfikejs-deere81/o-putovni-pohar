@@ -41,6 +41,13 @@ const time = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(M
 const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
 /** Převod veřejného modelu na tvar, se kterým pracuje vykreslování stadionu. */
+// Pořadí snímků rotace při úpravě ledu a přestávce; délky (s) nastavuje Admin → Rozpis (0 = vynechat).
+const ROT = ['qr', 'crossA', 'crossB', 'rankA', 'rankB'];
+function rotation() {
+  const sl = data?.slides || {};
+  const list = ROT.map((k) => [k, Number.isInteger(sl[k]) ? sl[k] : 10]).filter(([, s]) => s > 0);
+  return list.length ? list : ROT.map((k) => [k, 10]);
+}
 function toArena(M) {
   const clubs = Object.fromEntries(M.teams.map((t) => [t.id, { name: t.name, img: t.logo.stadium, code: t.code, color: t.color }]));
   const matches = [];
@@ -57,7 +64,7 @@ function toArena(M) {
     const rank = M.groups[g].rows.map((r) => ({ id: r.id, rank: r.rank, z: r.played, p: r.points, f: r.goalsFor, a: r.goalsAgainst }));
     return { ids, games, rank, started: M.groups[g].started };
   });
-  return { clubs, matches, blocks, tables };
+  return { clubs, matches, blocks, tables, slides: M.tournament?.stadium?.slides || null };
 }
 
 function timer(now) {
@@ -66,7 +73,7 @@ function timer(now) {
   // ?rotace=1 – zkouška obrazovky se skutečnými daty: střídá zápasy a úpravu ledu (křížové tabulky a pořadí) dokola.
   if (new URLSearchParams(location.search).has('rotace')) {
     const games = data.blocks.filter((e) => e.games.length), ice = data.blocks.find((e) => !e.games.length && !e.last);
-    const plan = [[games[0], 12], [games[Math.floor(games.length / 2)], 12], [ice, 50], [games.at(-2) || games.at(-1), 12], [games.at(-1), 12]].filter((x) => x[0]);
+    const plan = [[games[0], 12], [games[Math.floor(games.length / 2)], 12], [ice, Math.min(rotation().reduce((t, [, s]) => t + s, 0), (ice.to - ice.from) * 60)], [games.at(-2) || games.at(-1), 12], [games.at(-1), 12]].filter((x) => x[0]);
     const total = plan.reduce((t, x) => t + x[1], 0);
     let t = Math.floor((Date.now() - start) / 1000) % total;
     for (const [b, len] of plan) { if (t < len) return { day: DAY, sec: b.from * 60 + t }; t -= len; }
@@ -263,13 +270,17 @@ function tick() {
   if (TEST) return testTick();
   const { day, sec } = timer(Date.now() + offset), blocks = data.blocks, minute = sec / 60;
   const i = day === DAY ? blocks.findIndex((b) => b.from <= minute && minute < b.to) : -1, b = blocks[i], after = day > DAY || (day === DAY && minute >= blocks.at(-1).to);
-  // Úprava ledu a polední přestávka: po 10 s QR kód portálu → křížová A → křížová B → pořadí A → pořadí B (z uplynulého času bloku – refresh naváže).
+  // Úprava ledu a polední přestávka: QR kód portálu → křížová A → křížová B → pořadí A → pořadí B, délky z Adminu (z uplynulého času bloku – refresh naváže).
   // Před začátkem turnaje (např. obrazovka zapnutá v 7:00) svítí trvale QR kód.
   let slide = -1, qr = false;
   if (b && !b.games.length && !b.last) {
-    const k = Math.floor((sec - b.from * 60) / 10);
-    if (demo) slide = (k + (['cislice', 'poradi'].includes(demo) ? 2 : 0)) % (demo === 'krizova' ? 2 : 4);
-    else if (k % 5 === 0) qr = true; else slide = (k % 5) - 1;
+    if (demo) slide = (Math.floor((sec - b.from * 60) / 10) + (['cislice', 'poradi'].includes(demo) ? 2 : 0)) % (demo === 'krizova' ? 2 : 4);
+    else {
+      const rot = rotation(), total = rot.reduce((t, [, s]) => t + s, 0);
+      let t = (sec - b.from * 60) % total, cur = rot[0][0];
+      for (const [k, s] of rot) { if (t < s) { cur = k; break; } t -= s; }
+      if (cur === 'qr') qr = true; else slide = ROT.indexOf(cur) - 1;
+    }
   }
   if (!b && !after && !demo) qr = true;
   const isMatch = Boolean(b?.games.length);

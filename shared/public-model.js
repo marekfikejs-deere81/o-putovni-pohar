@@ -7,6 +7,13 @@ const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
 /**
  * @param {object} raw { tournament, teams, members, blocks, matches, periods, shootouts, lots, lunches, lunchTeams }
  */
+export const STADIUM_SLIDES = [['qr', 'QR kód portálu'], ['crossA', 'Křížová tabulka A'], ['crossB', 'Křížová tabulka B'], ['rankA', 'Pořadí skupiny A'], ['rankB', 'Pořadí skupiny B']];
+/** Délky snímků stadionové rotace (s); chybějící/neplatné = 10, 0 = vynechat. */
+export function normalizeSlides(v) {
+  let o = v; if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = {}; } }
+  return Object.fromEntries(STADIUM_SLIDES.map(([k]) => { const n = Number(o?.[k]); return [k, Number.isInteger(n) && n >= 0 && n <= 300 ? n : 10]; }));
+}
+
 export function buildPublicModel(raw) {
   const t = raw.tournament;
   const memberOf = new Map(raw.members.map((m) => [m.team_id, m]));
@@ -115,6 +122,7 @@ export function buildPublicModel(raw) {
     tournament: {
       name: t.name, day: t.day, timeZone: t.time_zone,
       lunch: { prices: { player: t.lunch_price_player_czk, staff: t.lunch_price_staff_czk }, deadline: t.lunch_deadline, menu: t.lunch_menu },
+      stadium: { slides: normalizeSlides(t.stadium_slides) },
     },
     teams, blocks, matches, groups, lunches, orders,
     propozicePdf: raw.propozicePdf?.[0] ? { name: raw.propozicePdf[0].filename, size: raw.propozicePdf[0].size, version: raw.propozicePdf[0].version } : null,

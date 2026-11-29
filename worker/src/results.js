@@ -3,7 +3,7 @@
 import { ApiError } from './errors.js';
 import { withTx, TOURNAMENT_ID } from './orders.js';
 import { loadPublicRaw } from './queries.js';
-import { buildPublicModel } from '../../shared/public-model.js';
+import { buildPublicModel, STADIUM_SLIDES, normalizeSlides } from '../../shared/public-model.js';
 import { validateLot } from '../../shared/ranking.js';
 
 const T = TOURNAMENT_ID;
@@ -305,3 +305,24 @@ export async function deleteTip(q, id, actor) {
 
 /** Posledních 50 záznamů auditu pro správce. */
 export const auditLog = (q) => q(`SELECT id, at, actor, action, before, after FROM audit_log ORDER BY id DESC LIMIT 50`);
+
+/** Délky snímků stadionové rotace (úprava ledu, polední přestávka). 0 = snímek vynechat. */
+export async function setStadiumSlides(q, body, actor) {
+  const after = {}, bad = [];
+  for (const [k, label] of STADIUM_SLIDES) {
+    const v = body?.[k];
+    const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN);
+    if (!Number.isInteger(n) || n < 0 || n > 300) bad.push(`${label}: zadej celé číslo 0–300 s.`);
+    after[k] = n;
+  }
+  if (!bad.length && Object.values(after).every((n) => n === 0)) bad.push('Aspoň jeden snímek musí mít délku větší než 0 s.');
+  if (bad.length) throw new ApiError(422, bad.join(' '));
+  return withTx(q, async () => {
+    const [row] = await q(`SELECT stadium_slides FROM tournament WHERE id = $1 FOR UPDATE`, [TOURNAMENT_ID]);
+    const before = normalizeSlides(row?.stadium_slides);
+    if (STADIUM_SLIDES.every(([k]) => before[k] === after[k])) return after;
+    await q(`UPDATE tournament SET stadium_slides = $2::jsonb, revision = revision + 1 WHERE id = $1`, [TOURNAMENT_ID, JSON.stringify(after)]);
+    await q(`INSERT INTO audit_log (actor, action, before, after) VALUES ($1, 'stadium.slides', $2, $3)`, [actor, JSON.stringify(before), JSON.stringify(after)]);
+    return after;
+  });
+}

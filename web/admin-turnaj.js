@@ -1,6 +1,7 @@
 // Admin – řízení turnaje: výsledky, pořadí, rozpis, týmy, tipy, historie.
 // ctx: { call(method, path, body), esc, fmt, czk, flash(type, msg), rerender() }
 import { toHHMM } from './shared/schedule.js';
+import { STADIUM_SLIDES } from './shared/public-model.js';
 
 const pts = (x, y) => (x > y ? 2 : x === y ? 1 : 0);
 let M = null;
@@ -237,7 +238,25 @@ export async function renderSchedule(app, ctx, head) {
       ${shiftPreview.lunches.length ? `<table><thead><tr><th>Oběd</th><th>Původně</th><th>Nově</th></tr></thead><tbody>${shiftPreview.lunches.map((l) => `<tr><td>${l.teams.map((t) => esc(team(t).code)).join(' + ')}</td><td>${rng(l.from[0], l.to[0])}</td><td><b>${l.freezeNow ? 'beze změny (už začal)' : rng(l.from[1], l.to[1])}</b></td></tr>`).join('')}</tbody></table>` : ''}
       <button class="btn" id="applyShift">Potvrdit posun</button> <button class="btn secondary" id="cancelShift">Zrušit</button></div>` : ''}
     </section>
+    <section class="card"><h2>Stadionová obrazovka – délka snímků</h2>
+      <div class="muted">Při úpravě ledu a polední přestávce se snímky střídají v tomto pořadí. Délka v sekundách, 0 = snímek vynechat. Před začátkem turnaje svítí trvale QR kód, při zápase „Na ledě“. Změna se na obrazovce projeví do pár sekund.</div>
+      <form id="stslides" style="margin-top:10px">
+        ${STADIUM_SLIDES.map(([k, label]) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0"><label for="st-${k}" style="margin:0">${esc(label)}</label><span style="display:flex;align-items:center;gap:6px"><input id="st-${k}" name="${k}" inputmode="numeric" value="${esc(M.tournament.stadium?.slides?.[k] ?? 10)}" style="width:80px;text-align:right" required> s</span></div>`).join('')}
+        <div class="muted" id="st-total"></div>
+        <button class="btn" type="submit" style="margin-top:10px">Uložit délky snímků</button>
+      </form></section>
     <section class="card"><div class="muted">Časový rozpis, obědová okna a formuláře k tisku jsou v záložce <a href="#" data-tab="stazeni">Ke stažení</a>.</div></section>`;
+  const stForm = document.getElementById('stslides');
+  const stTotal = () => { const v = STADIUM_SLIDES.map(([k]) => Number(stForm.elements[k].value) || 0); document.getElementById('st-total').textContent = `Jedno kolo rotace: ${v.reduce((a, b) => a + b, 0)} s.`; };
+  stForm.oninput = stTotal; stTotal();
+  stForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(STADIUM_SLIDES.map(([k]) => [k, stForm.elements[k].value.trim()]));
+    const btn = stForm.querySelector('button'); btn.disabled = true;
+    try { await ctx.call('PUT', '/api/admin/stadium-slides', body); M = null; ctx.setFlash?.({ t: 'ok', m: 'Délky snímků uloženy.' }); btn.textContent = 'Uloženo ✓'; setTimeout(() => { btn.textContent = 'Uložit délky snímků'; }, 2500); }
+    catch (err) { if (!err.silent) alert(err.message); }
+    btn.disabled = false;
+  };
   const f = document.getElementById('sf');
   if (shiftPreview) { f.blockId.value = String(shiftPreview.blockId); f.mode.value = shiftPreview.mode; f.minutes.value = String(shiftPreview.minutes); }
   f.onsubmit = async (e) => {
@@ -352,7 +371,7 @@ export async function renderTips(app, ctx, head) {
 const ACTION = {
   'period.confirm': 'Potvrzen poločas', 'period.correct': 'Opraven poločas', 'period.delete': 'Smazán poločas', 'shootout.set': 'Nájezdy',
   'lot.set': 'Los', 'lot.clear': 'Los zrušen', 'manual_order.set': 'Ruční pořadí', 'schedule.shift': 'Posun rozpisu', 'team.update': 'Úprava týmu',
-  'tip.add': 'Přidán tip', 'tip.update': 'Upraven tip', 'tip.move': 'Změna pořadí tipů', 'tip.delete': 'Odebrán tip', 'propozice_pdf.upload': 'Nahráno PDF propozic', 'propozice_pdf.delete': 'Odebráno PDF propozic', 'lunch.settings': 'Cena a menu obědu', 'lunch_order.save': 'Objednávka obědů', 'team_access.generate': 'Nové odkazy týmů',
+  'tip.add': 'Přidán tip', 'tip.update': 'Upraven tip', 'tip.move': 'Změna pořadí tipů', 'tip.delete': 'Odebrán tip', 'propozice_pdf.upload': 'Nahráno PDF propozic', 'propozice_pdf.delete': 'Odebráno PDF propozic', 'lunch.settings': 'Cena a menu obědu', 'stadium.slides': 'Délky snímků stadionu', 'lunch_order.save': 'Objednávka obědů', 'team_access.generate': 'Nové odkazy týmů',
   'gmail.paired': 'Spárován Gmail', 'mail.retry': 'Znovu odeslat e-mail', 'mail.mark-sent': 'E-mail potvrzen ručně', 'admin_user.add': 'Přidán správce',
 };
 export async function renderAudit(app, ctx, head) {

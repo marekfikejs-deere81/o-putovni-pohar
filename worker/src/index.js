@@ -8,7 +8,7 @@ import {
   hashToken, isTokenShape, normalizeToken, adminLunchSettings, teamOrderView, submitTeamOrder, adminSaveOrder, adminListOrders, adminGenerateLinks,
 } from './orders.js';
 import { startOAuth, finishOAuth, gmailSend } from './gmail.js';
-import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges } from './results.js';
+import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges, setStadiumSlides } from './results.js';
 import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction } from './mail.js';
 import { reportPdf } from './report.js';
 import { generatePrintForm, PRINT_FORMS, generateFlyer } from './printforms.js';
@@ -342,6 +342,12 @@ export default {
         const body = await readJson(request);
         const res = await withClient(env, ctx, (q) => adminSaveOrder(q, m[1], body, `admin:${admin.email}`, new Date().toISOString()));
         ctx.waitUntil(runMail(env, ctx));
+        return json(request, env, 200, res, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/admin/stadium-slides' && request.method === 'PUT') {
+        const admin = await requireAdmin(request, env);
+        const body = await readJson(request);
+        const res = await withClient(env, ctx, (q) => setStadiumSlides(q, body, `admin:${admin.email}`));
         return json(request, env, 200, res, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/admin/lunch-settings' && request.method === 'PUT') {
