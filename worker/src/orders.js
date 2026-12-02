@@ -86,7 +86,7 @@ const orderRow = (o) => o && {
   updatedAt: o.updated_at instanceof Date ? o.updated_at.toISOString() : o.updated_at,
 };
 
-async function enqueueConfirmation(q, label, order, t, lunch) {
+async function enqueueConfirmation(q, label, order, t, lunch, recipients = null) {
   const mail = confirmationMail(
     { ...order, label },
     { name: t.name, dayText: DAY_TEXT, prices: { player: t.price_player, staff: t.price_staff }, menu: t.menu, organizer: ORGANIZER },
@@ -95,7 +95,7 @@ async function enqueueConfirmation(q, label, order, t, lunch) {
   await q(
     `INSERT INTO mail_outbox (kind, dedupe_key, to_addr, cc_addr, subject, body_text)
      VALUES ('order_confirmation', $1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
-    [`order:${order.key}:v${order.version}`, order.email, ORGANIZER_CC, mail.subject, mail.body],
+    [`order:${order.key}:v${order.version}`, recipients?.to || order.email, recipients?.cc || ORGANIZER_CC, mail.subject, mail.body],
   );
 }
 
@@ -182,7 +182,8 @@ export async function adminSaveOrder(q, key, input, actor, nowIso) {
     if (!k) throw new ApiError(404, 'Neznámý objednatel.');
     const { value, errors } = validateOrder(input);
     if (Object.keys(errors).length) throw new ApiError(422, 'Zkontroluj zvýrazněná pole.', { fields: errors });
-    const [cur] = await q(`SELECT version FROM lunch_order WHERE key = $1 FOR UPDATE`, [key]);
+    const [cur] = await q(`SELECT version, players, staff, note, email FROM lunch_order WHERE key = $1 FOR UPDATE`, [key]);
+    const [first] = await q(`SELECT email FROM lunch_order_history WHERE key = $1 ORDER BY version LIMIT 1`, [key]);
     const curVersion = cur?.version ?? null;
     if ((value.version ?? null) !== curVersion) {
       throw new ApiError(409, 'Objednávku mezitím někdo změnil. Načti ji znovu.', { currentVersion: curVersion });
@@ -204,7 +205,11 @@ export async function adminSaveOrder(q, key, input, actor, nowIso) {
     await q(`INSERT INTO audit_log (actor, action, after) VALUES ($1, 'lunch_order.save', $2)`, [actor, JSON.stringify({ key, ...orderRow(o) })]);
     const t = await tournamentInfo(q, nowIso);
     const info = await keyInfo(q, key);
-    await enqueueConfirmation(q, k.label, { ...o, key }, t, info.lunch);
+    // Změna: e-mail jde na adresu z první objednávky týmu, v kopii pořadatel (Kakos) a případně nově zadaný e-mail.
+    const original = first?.email || cur?.email || o.email;
+    const cc = [ORGANIZER_CC, ...(o.email.toLowerCase() !== original.toLowerCase() ? [o.email] : [])].join(', ');
+    const before = cur ? { players: cur.players, staff: cur.staff } : null;
+    await enqueueConfirmation(q, k.label, { ...o, key, before }, t, info.lunch, { to: original, cc });
     await bumpRevision(q);
     return { order: orderRow(o) };
   });

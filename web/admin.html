@@ -378,7 +378,8 @@ function openEdit(r) {
     <div><label>Hráči</label><input name="players" inputmode="numeric" value="${r.players ?? 0}"></div>
     <div><label>Realizační tým</label><input name="staff" inputmode="numeric" value="${r.staff ?? 0}"></div></div>
     <label>E-mail pro potvrzení</label><input name="email" type="email" value="${esc(r.email || '')}">
-    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn" type="submit">Uložit a poslat potvrzení</button>
+    ${r.version ? `<div class="muted" style="margin-top:6px">Po uložení odejde e-mail o změně s původním (${r.players} + ${r.staff}) a novým počtem obědů – na e-mail z první objednávky týmu, v kopii Martin Kakos (a nový e-mail, pokud ho změníš).</div>` : ''}
+    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn" type="submit">${r.version ? 'Uložit a poslat e-mail o změně' : 'Uložit a poslat potvrzení'}</button>
     <button class="btn secondary" type="button" data-cancel>Zrušit</button></div><div class="muted" data-msg></div></form>`;
   const f = row.querySelector('form');
   f.querySelector('[data-cancel]').onclick = () => { row.hidden = true; };

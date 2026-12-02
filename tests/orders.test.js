@@ -123,6 +123,17 @@ test('Správce: změna po uzávěrce s verzí, historií, auditem a novým potvr
   assert.deepEqual(c, { h: 2, m: 2, a: 2 });
   const [mail] = await q(`SELECT subject FROM mail_outbox WHERE dedupe_key = 'order:LIT:v2'`);
   assert.match(mail.subject, /^Změna objednávky/);
+  const [m2] = await q(`SELECT to_addr, cc_addr, body_text FROM mail_outbox WHERE dedupe_key = 'order:LIT:v2'`);
+  assert.equal(m2.to_addr, ok.email);
+  assert.equal(m2.cc_addr, 'm.kakos9@seznam.cz');
+  assert.match(m2.body_text, new RegExp(`Původní objednávka: hráči ${ok.players}, realizační tým ${ok.staff}`));
+  assert.match(m2.body_text, new RegExp(`Nová objednávka: +hráči 14, realizační tým ${ok.staff}`));
+  // změna e-mailu: jde na původní adresu, nová v kopii spolu s pořadatelem
+  await adminSaveOrder(q, 'LIT', { ...ok, players: 12, email: 'novy@example.cz', version: 2 }, 'admin:marek', AFTER);
+  const [m3] = await q(`SELECT to_addr, cc_addr, body_text FROM mail_outbox WHERE dedupe_key = 'order:LIT:v3'`);
+  assert.equal(m3.to_addr, ok.email);
+  assert.equal(m3.cc_addr, 'm.kakos9@seznam.cz, novy@example.cz');
+  assert.match(m3.body_text, /Původní objednávka: hráči 14/);
   const list = await adminListOrders(q);
   assert.equal(list.length, 9);
   assert.equal(list[0].key, 'VLS');

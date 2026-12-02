@@ -54,13 +54,13 @@ test('Bezpečné odmítnutí se opakuje s prodlevou; nejasný výsledek → unkn
   const rows = await q(`SELECT id, dedupe_key FROM mail_outbox`);
   const byId = Object.fromEntries(rows.map((r) => [r.id, r.dedupe_key]));
   let i = 0;
-  const now = new Date('2026-12-01T10:00:00Z');
+  const now = new Date(Date.now() + 1000); // next_attempt_at má výchozí now() databáze – test nesmí záviset na kalendářním datu
   await processOutbox(q, LIVE, async () => { const k = byId[++i]; throw new MailError(outcome[k], k); }, { now });
   const st = Object.fromEntries((await status(q)).map((r) => [r.dedupe_key, r.status]));
   assert.deepEqual(st, { 'order:BEN:v1': 'pending', 'order:KOB:v1': 'unknown', 'order:SVE:v1': 'failed' });
   // Hned znovu se nepošle (prodleva), po minutě ano.
   assert.deepEqual(await processOutbox(q, LIVE, async () => 'x', { now }), []);
-  const later = await processOutbox(q, LIVE, async () => 'gm-1', { now: new Date('2026-12-01T10:01:30Z') });
+  const later = await processOutbox(q, LIVE, async () => 'gm-1', { now: new Date(now.getTime() + 90000) });
   assert.deepEqual(later, [{ id: 1, status: 'sent' }]);
   // Ruční zásah: unknown → potvrdit ve Gmailu; failed → zkusit znovu
   assert.deepEqual(await adminMailAction(q, 2, 'mark-sent', 'admin:m'), { ok: true });

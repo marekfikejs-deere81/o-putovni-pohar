@@ -42,14 +42,20 @@ export function confirmationMail(order, t, lunch) {
     `Dobrý den,`,
     ``,
     change
-      ? `potvrzujeme změnu objednávky obědů (verze ${order.version}).`
+      ? `informujeme Vás, že došlo ke změně objednávky obědů (verze ${order.version}).`
       : `potvrzujeme přijetí objednávky obědů.`,
     ``,
+    ...(change && order.before ? [
+      `Původní objednávka: hráči ${order.before.players}, realizační tým ${order.before.staff} – celkem ${portions(order.before)} porcí (${czk(totalPrice(order.before, t.prices))})`,
+      `Nová objednávka:    hráči ${order.players}, realizační tým ${order.staff} – celkem ${portions(order)} porcí (${czk(totalPrice(order, t.prices))})`,
+      ``,
+    ] : []),
     `Turnaj: ${t.name}`,
     `Datum: ${t.dayText}`,
     `Tým: ${order.label}`,
     lunch ? `Oběd: ${toHHMM(lunch.from)}–${toHHMM(lunch.to)} – předběžně (restaurace na zimním stadionu)` : null,
     ``,
+    change ? `Platná objednávka:` : null,
     `Hráči: ${order.players} × ${czk(t.prices.player)} = ${czk(order.players * t.prices.player)}`,
     `Realizační tým: ${order.staff} × ${czk(t.prices.staff)} = ${czk(order.staff * t.prices.staff)}`,
     `Celkem porcí: ${portions(order)}`,
