@@ -371,7 +371,7 @@ export async function renderTips(app, ctx, head) {
 const ACTION = {
   'period.confirm': 'Potvrzen poločas', 'period.correct': 'Opraven poločas', 'period.delete': 'Smazán poločas', 'shootout.set': 'Nájezdy',
   'lot.set': 'Los', 'lot.clear': 'Los zrušen', 'manual_order.set': 'Ruční pořadí', 'schedule.shift': 'Posun rozpisu', 'team.update': 'Úprava týmu',
-  'tip.add': 'Přidán tip', 'tip.update': 'Upraven tip', 'tip.move': 'Změna pořadí tipů', 'tip.delete': 'Odebrán tip', 'propozice_pdf.upload': 'Nahráno PDF propozic', 'propozice_pdf.delete': 'Odebráno PDF propozic', 'lunch.settings': 'Cena a menu obědu', 'stadium.slides': 'Délky snímků stadionu', 'lunch_order.save': 'Objednávka obědů', 'team_access.generate': 'Nové odkazy týmů',
+  'tip.add': 'Přidán tip', 'tip.update': 'Upraven tip', 'tip.move': 'Změna pořadí tipů', 'tip.delete': 'Odebrán tip', 'propozice_pdf.upload': 'Nahráno PDF propozic', 'propozice_pdf.delete': 'Odebráno PDF propozic', 'lunch.settings': 'Cena a menu obědu', 'stadium.slides': 'Délky snímků stadionu', 'sponsor.add': 'Přidán sponzor', 'sponsor.update': 'Upraven sponzor', 'sponsor.logo': 'Nové logo sponzora', 'sponsor.stadium_logo': 'Logo sponzora pro obrazovku', 'sponsor.move': 'Změna pořadí sponzorů', 'sponsor.delete': 'Odebrán sponzor', 'lunch_order.save': 'Objednávka obědů', 'team_access.generate': 'Nové odkazy týmů',
   'gmail.paired': 'Spárován Gmail', 'mail.retry': 'Znovu odeslat e-mail', 'mail.mark-sent': 'E-mail potvrzen ručně', 'admin_user.add': 'Přidán správce',
 };
 export async function renderAudit(app, ctx, head) {
@@ -459,4 +459,132 @@ export async function renderManual(app, ctx, head) {
     catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
     b.disabled = false;
   };
+}
+
+// ---------- Sponzoři ----------
+// Verze loga pro LED obrazovku: odstraní bílé pozadí (od okrajů) a ztlumí bílou/velmi světlé barvy.
+function loadImg(src) {
+  return new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => bad(new Error('Obrázek se nepodařilo načíst.')); i.src = src; });
+}
+export function ledCanvas(img, { removeBg = true, dim = true, lift = true } = {}) {
+  const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), p = d.data;
+  if (removeBg) {
+    const light = (i) => p[i + 3] < 30 || (Math.min(p[i], p[i + 1], p[i + 2]) >= 222 && Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) <= 28);
+    const seen = new Uint8Array(w * h), stack = [];
+    const push = (x, y) => { const n = y * w + x; if (!seen[n] && light(n * 4)) { seen[n] = 1; stack.push(n); } };
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (stack.length) {
+      const n = stack.pop(), x = n % w, y = (n - x) / w;
+      p[n * 4 + 3] = 0;
+      if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
+    }
+    // změkčení světlého lemu kolem odstraněného pozadí
+    for (let n = 0; n < w * h; n++) {
+      if (seen[n]) continue;
+      const x = n % w, y = (n - x) / w;
+      const edge = (x > 0 && seen[n - 1]) || (x < w - 1 && seen[n + 1]) || (y > 0 && seen[n - w]) || (y < h - 1 && seen[n + w]);
+      if (edge) { const i = n * 4, m = Math.min(p[i], p[i + 1], p[i + 2]); if (m > 180) p[i + 3] = Math.round(p[i + 3] * (255 - m) / 75); }
+    }
+  }
+  let vis = 0, bright = 0;
+  for (let i = 0; i < p.length; i += 4) {
+    if (p[i + 3] < 30) continue;
+    if (lift) { const L = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; if (L < 100) { const add = (100 - L) * 0.9; for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, Math.round(p[i + j] + add)); } }
+    if (dim) for (let j = 0; j < 3; j++) if (p[i + j] > 160) p[i + j] = Math.round(160 + (p[i + j] - 160) * 0.45);
+    vis++; if (Math.min(p[i], p[i + 1], p[i + 2]) > 190) bright++;
+  }
+  g.putImageData(d, 0, 0);
+  return { canvas: c, brightShare: vis ? bright / vis : 0, coverage: vis / (w * h) };
+}
+const canvasPng = (c) => new Promise((ok) => c.toBlob((b) => ok(b), 'image/png'));
+
+export async function renderSponsors(app, ctx, head) {
+  const { esc } = ctx;
+  app.innerHTML = `${ctx.tabs()}<div class="card">Načítání…</div>`;
+  try { await loadModel(ctx); } catch (e) { if (!e.silent) app.innerHTML = `${ctx.head()}<div class="banner err">${esc(e.message)}</div>`; return; }
+  const list = M.sponsors || [];
+  const api = ctx.api();
+  const form = (sp) => `<form class="spform" data-id="${sp ? sp.id : ''}">
+      <label>Název sponzora</label><input name="name" required maxlength="120" value="${esc(sp?.name || '')}">
+      <label>Web (nepovinné)</label><input name="url" inputmode="url" placeholder="www.firma.cz" value="${esc(sp?.url || '')}">
+      <label>${sp ? 'Nové logo (nepovinné)' : 'Logo'} – PNG, JPG nebo WebP, ideálně PNG s průhledným pozadím, max. 3 MB</label>
+      <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" ${sp ? '' : 'required'}>
+      <div class="muted" style="margin-top:8px"><b>Verze pro stadionovou LED obrazovku</b> – bílá na obrazovce oslňuje, proto se z loga automaticky odstraní bílé pozadí, ztlumí bílá a zesvětlí tmavé barvy. Výsledek vidíš v náhledu „Obrazovka“.</div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="bg" checked style="width:auto"> Odstranit bílé pozadí</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="dim" checked style="width:auto"> Ztlumit bílou a světlé barvy</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="lift" checked style="width:auto"> Zesvětlit tmavé barvy (aby byly vidět na černé)</label>
+      <div class="sp-prev" style="display:flex;gap:8px;margin-top:8px"><div style="flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center"><div class="muted">Web</div><img class="pw" style="max-width:100%;max-height:110px" alt=""></div>
+        <div style="flex:1;background:#000;border-radius:8px;padding:8px;text-align:center"><div class="muted" style="color:#9fb3c8">Obrazovka</div><canvas class="pl" style="max-width:100%;max-height:110px"></canvas></div></div>
+      <div class="sp-warn muted" style="margin-top:4px"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" type="submit">${sp ? 'Uložit' : 'Přidat sponzora'}</button>${sp ? '<button class="btn secondary" type="button" data-cancel>Zrušit</button>' : ''}</div>
+    </form>`;
+  app.innerHTML = `${ctx.head()}<section class="card"><h2>Sponzoři</h2>
+    <p class="muted">Loga se zobrazí na webu v záložce Sponzoři (ta se objeví, jakmile přidáš prvního sponzora) a na stadionové obrazovce jako snímek „Sponzoři“ v rotaci při úpravě ledu a přestávce (délku nastavíš v záložce Rozpis).</p>
+    ${list.length ? list.map((sp, i) => `<div class="sprow" data-id="${sp.id}" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap">
+        <img src="${esc(api + sp.logo)}" alt="" style="width:84px;height:48px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px">
+        <img src="${esc(api + sp.stadiumLogo)}" alt="" style="width:84px;height:48px;object-fit:contain;background:#000;border-radius:6px">
+        <div style="flex:1;min-width:140px"><b>${esc(sp.name)}</b>${sp.url ? `<div class="muted">${esc(sp.url)}</div>` : ''}${sp.led ? '' : '<div class="muted" style="color:#b45309">obrazovka: původní logo</div>'}</div>
+        <div style="display:flex;gap:6px"><button class="btn secondary" data-mv="-1" ${i ? '' : 'disabled'} aria-label="Nahoru">↑</button><button class="btn secondary" data-mv="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Dolů">↓</button>
+          <button class="btn secondary" data-ed>Upravit</button><button class="btn secondary" data-del>Odebrat</button></div>
+        <div class="sped" style="flex-basis:100%"></div></div>`).join('') : '<p><span class="pill no">zatím žádní sponzoři</span></p>'}
+    </section>
+    <section class="card"><h2>Přidat sponzora</h2>${form(null)}</section>`;
+
+  const wire = (f, sp) => {
+    let img = null;
+    const pw = f.querySelector('.pw'), pl = f.querySelector('.pl'), warn = f.querySelector('.sp-warn');
+    const redraw = () => {
+      if (!img) return;
+      const r = ledCanvas(img, { removeBg: f.elements.bg.checked, dim: f.elements.dim.checked, lift: f.elements.lift.checked });
+      pl.width = r.canvas.width; pl.height = r.canvas.height; pl.getContext('2d').drawImage(r.canvas, 0, 0);
+      warn.textContent = r.coverage > 0.85 && f.elements.bg.checked ? 'Pozadí loga se nepodařilo odstranit (není bílé nebo logo sahá až k okraji). Zkus logo s průhledným pozadím.'
+        : r.brightShare > 0.35 ? 'Logo je i po úpravě hodně světlé – na obrazovce může oslňovat.' : '';
+    };
+    const setImg = async (src) => { try { img = await loadImg(src); pw.src = src; redraw(); } catch (e) { warn.textContent = e.message; } };
+    if (sp) setImg(api + sp.logo + '&cors=1');
+    f.elements.logo.onchange = () => { const file = f.elements.logo.files[0]; if (file) setImg(URL.createObjectURL(file)); };
+    f.elements.bg.onchange = redraw; f.elements.dim.onchange = redraw; f.elements.lift.onchange = redraw;
+    const cancel = f.querySelector('[data-cancel]'); if (cancel) cancel.onclick = () => renderSponsors(app, ctx, head);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        const file = f.elements.logo.files[0];
+        if (file && file.size > 3 * 1024 * 1024) throw new Error('Logo je větší než 3 MB.');
+        let id = sp?.id;
+        const enc = (v) => encodeURIComponent(v.trim());
+        if (!sp) id = (await ctx.call('POST', '/api/admin/sponsors', file, { 'X-Name': enc(f.elements.name.value), 'X-Url': enc(f.elements.url.value) })).id;
+        else {
+          await ctx.call('PUT', `/api/admin/sponsors/${id}`, { name: f.elements.name.value, url: f.elements.url.value });
+          if (file) await ctx.call('PUT', `/api/admin/sponsors/${id}/logo`, file);
+        }
+        if (img) {
+          const r = ledCanvas(img, { removeBg: f.elements.bg.checked, dim: f.elements.dim.checked, lift: f.elements.lift.checked });
+          const png = await canvasPng(r.canvas);
+          await ctx.call('PUT', `/api/admin/sponsors/${id}/stadium-logo`, new Blob([png], { type: 'image/png' }));
+        }
+        M = null; ctx.flash('ok', sp ? 'Sponzor uložen.' : 'Sponzor přidán.');
+      } catch (err) { if (err.silent) return; ctx.flash('err', err.message); }
+      M = null; renderSponsors(app, ctx, head);
+    };
+  };
+  wire(app.querySelector('.spform[data-id=""]'), null);
+  app.querySelectorAll('.sprow').forEach((row) => {
+    const sp = list.find((x) => String(x.id) === row.dataset.id);
+    row.querySelector('[data-ed]').onclick = () => { const box = row.querySelector('.sped'); if (box.innerHTML) { box.innerHTML = ''; return; } box.innerHTML = form(sp); wire(box.querySelector('form'), sp); };
+    row.querySelector('[data-del]').onclick = async () => {
+      if (!confirm(`Odebrat sponzora „${sp.name}“ z webu i z obrazovky?`)) return;
+      try { await ctx.call('DELETE', `/api/admin/sponsors/${sp.id}`); ctx.flash('ok', 'Sponzor odebrán.'); } catch (err) { if (err.silent) return; ctx.flash('err', err.message); }
+      M = null; renderSponsors(app, ctx, head);
+    };
+    row.querySelectorAll('[data-mv]').forEach((b) => { b.onclick = async () => {
+      try { await ctx.call('POST', `/api/admin/sponsors/${sp.id}/move`, { dir: Number(b.dataset.mv) }); } catch (err) { if (err.silent) return; ctx.flash('err', err.message); }
+      M = null; renderSponsors(app, ctx, head);
+    }; });
+  });
 }

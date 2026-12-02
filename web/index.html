@@ -28,7 +28,7 @@ td,th{padding:5px 2px;text-align:center;border-bottom:1px solid #dae3ea}
 th{font-size:12px;color:#567389;background:#eef5fa;font-weight:600}
 button{font:inherit;color:#143854;border:1px solid #c5d6e2;background:#fff;border-radius:9px;min-height:44px;padding:7px 12px;cursor:pointer}
 button.on{background:#114b83;color:#fff;border-color:#114b83}
-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#fbfdff;border-top:1px solid #ccdce7;width:min(100%,530px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 2px max(4px,env(safe-area-inset-bottom));z-index:5}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#fbfdff;border-top:1px solid #ccdce7;width:min(100%,530px);display:grid;grid-template-columns:repeat(var(--tabs,6),minmax(0,1fr));padding:4px 2px max(4px,env(safe-area-inset-bottom));z-index:5}
 nav button{border:0;font-size:clamp(10.5px,2.9vw,13px);padding:6px 1px;line-height:1.15;min-width:0;overflow-wrap:anywhere}
 .note{background:#edf5fb;padding:12px;border-radius:8px;margin:8px 0 14px}
 .warn{background:#fff7e0;border:1px solid #f0d58a}
@@ -107,6 +107,13 @@ dialog h3{margin-top:0}
 .status{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#557184;padding:6px 18px;background:#f6f9fb;border-bottom:1px solid #e3ebf1}
 .status.off{background:#fdecea;color:#9a2a1c}
 footer{padding:18px;text-align:center;font-size:13px;color:#557184;border-top:1px solid #e3ebf1}
+nav.t7 button{font-size:clamp(9.5px,2.55vw,12px);overflow-wrap:normal;letter-spacing:-.01em}
+.spgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.spgrid a,.spgrid div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #d7e3ec;border-radius:12px;padding:14px 10px;min-height:120px;text-decoration:none;color:#123}
+.spgrid img{max-width:100%;max-height:80px;object-fit:contain}
+.spgrid small{color:#557184;text-align:center}
+.spstrip{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 16px;margin:4px 0 12px}
+.spstrip img{height:32px;max-width:110px;object-fit:contain}
 footer a,footer button{color:#124f83;background:none;border:0;padding:4px 6px;min-height:auto;text-decoration:underline;font-size:13px}
 
 .export{margin:18px 0 4px;padding-top:14px;border-top:1px solid #e3ebf1;text-align:center}
@@ -134,6 +141,7 @@ footer a,footer button{color:#124f83;background:none;border:0;padding:4px 6px;mi
   <div class="status" id="status" role="status"><span>Načítání…</span><span></span></div>
   <section id="panel"><p>Načítání turnaje…</p></section>
   <footer>
+    <div id="spfoot"></div>
     <a href="soukromi.html">Ochrana údajů</a>
   </footer>
   <nav id="nav"></nav>
@@ -400,13 +408,25 @@ function pageRodice() {
     <h3>Kontakt</h3><p>Pořadatel turnaje: Tomáš Vondráček, +420 734 362 033<br>Stravování: Martin Kakos, +420 732 773 346</p>`;
 }
 
-const PAGES = { prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
+function pageSponzori() {
+  const S = M.sponsors || [];
+  return `<h2>Sponzoři turnaje</h2><p>Děkujeme partnerům, kteří podpořili Vánoční turnaj 2. tříd o Putovní pohár.</p>
+    <div class="spgrid">${S.map((x) => { const inner = `<img src="${esc(api + x.logo)}" alt="${esc(x.name)}" loading="lazy"><small>${esc(x.name)}</small>`;
+      return x.url && /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div>`;
+}
+
+const PAGES = { sponzori: pageSponzori, prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
 
 // ---------- vykreslení a obnova ----------
 function render() {
   if (!M) return;
   if (!PAGES[page]) page = 'prehled';
-  $('nav').innerHTML = TABS.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
+  const tabs = (M.sponsors || []).length ? [...TABS, ['sponzori', 'Sponzoři']] : TABS;
+  if (page === 'sponzori' && tabs === TABS) page = 'prehled';
+  $('nav').style.setProperty('--tabs', tabs.length); $('nav').classList.toggle('t7', tabs.length > 6);
+  $('nav').innerHTML = tabs.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
+  $('spfoot').innerHTML = (M.sponsors || []).length && page !== 'sponzori'
+    ? `<div class="spstrip">${M.sponsors.map((x) => `<button data-page="sponzori" title="${esc(x.name)}" style="padding:0;border:0;background:none"><img src="${esc(api + x.logo)}" alt="${esc(x.name)}" loading="lazy"></button>`).join('')}</div>` : '';
   const openDetails = [...document.querySelectorAll('details[open] summary')].map((s) => s.textContent);
   const y = window.scrollY;
   $('panel').innerHTML = PAGES[page]();

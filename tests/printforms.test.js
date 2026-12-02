@@ -58,10 +58,10 @@ test('Stadion: délky snímků se uloží a jsou ve veřejném modelu', async ()
   const { setStadiumSlides } = await import('../worker/src/results.js');
   const q = await setup();
   let M = await model(q);
-  assert.deepEqual(M.tournament.stadium.slides, { qr: 10, crossA: 10, crossB: 10, rankA: 10, rankB: 10 });
+  assert.deepEqual(M.tournament.stadium.slides, { qr: 10, crossA: 10, crossB: 10, rankA: 10, rankB: 10, sponsors: 10 });
   await setStadiumSlides(q, { qr: '20', crossA: 15, crossB: 15, rankA: 0, rankB: 8 }, 'admin:test');
   M = await model(q);
-  assert.deepEqual(M.tournament.stadium.slides, { qr: 20, crossA: 15, crossB: 15, rankA: 0, rankB: 8 });
-  await assert.rejects(() => setStadiumSlides(q, { qr: 0, crossA: 0, crossB: 0, rankA: 0, rankB: 0 }, 'x'));
+  assert.deepEqual(M.tournament.stadium.slides, { qr: 20, crossA: 15, crossB: 15, rankA: 0, rankB: 8, sponsors: 10 });
+  await assert.rejects(() => setStadiumSlides(q, { qr: 0, crossA: 0, crossB: 0, rankA: 0, rankB: 0, sponsors: 0 }, 'x'));
   await assert.rejects(() => setStadiumSlides(q, { qr: -1, crossA: 'abc', crossB: 1, rankA: 1, rankB: 1 }, 'x'));
 });

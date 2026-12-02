@@ -7,7 +7,7 @@ const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
 /**
  * @param {object} raw { tournament, teams, members, blocks, matches, periods, shootouts, lots, lunches, lunchTeams }
  */
-export const STADIUM_SLIDES = [['qr', 'QR kód portálu'], ['crossA', 'Křížová tabulka A'], ['crossB', 'Křížová tabulka B'], ['rankA', 'Pořadí skupiny A'], ['rankB', 'Pořadí skupiny B']];
+export const STADIUM_SLIDES = [['qr', 'QR kód portálu'], ['crossA', 'Křížová tabulka A'], ['crossB', 'Křížová tabulka B'], ['rankA', 'Pořadí skupiny A'], ['rankB', 'Pořadí skupiny B'], ['sponsors', 'Sponzoři']];
 /** Délky snímků stadionové rotace (s); chybějící/neplatné = 10, 0 = vynechat. */
 export function normalizeSlides(v) {
   let o = v; if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = {}; } }
@@ -125,6 +125,7 @@ export function buildPublicModel(raw) {
       stadium: { slides: normalizeSlides(t.stadium_slides) },
     },
     teams, blocks, matches, groups, lunches, orders,
+    sponsors: (raw.sponsors || []).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: `/api/sponsor-logo/${x.id}?v=${x.version}`, stadiumLogo: `/api/sponsor-logo/${x.id}?v=${x.version}&k=stadion`, led: Boolean(x.led) })),
     propozicePdf: raw.propozicePdf?.[0] ? { name: raw.propozicePdf[0].filename, size: raw.propozicePdf[0].size, version: raw.propozicePdf[0].version } : null,
     tips: (raw.tips || []).map((x) => ({ id: x.id, title: x.title, body: x.body, address: x.address, url: x.url, web: x.web_url || '' })),
     finalDone: matches.some((m) => m.place === 1 && m.winner !== null),

@@ -310,7 +310,7 @@ export const auditLog = (q) => q(`SELECT id, at, actor, action, before, after FR
 export async function setStadiumSlides(q, body, actor) {
   const after = {}, bad = [];
   for (const [k, label] of STADIUM_SLIDES) {
-    const v = body?.[k];
+    const v = body?.[k] ?? (k === 'sponsors' ? 10 : undefined);
     const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN);
     if (!Number.isInteger(n) || n < 0 || n > 300) bad.push(`${label}: zadej celé číslo 0–300 s.`);
     after[k] = n;

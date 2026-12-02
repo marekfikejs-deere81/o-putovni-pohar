@@ -11,6 +11,7 @@ import { startOAuth, finishOAuth, gmailSend } from './gmail.js';
 import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges, setStadiumSlides } from './results.js';
 import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction, summaryData, wantsSummaryPdf, summaryTimes } from './mail.js';
 import { reportPdf } from './report.js';
+import { addSponsor, updateSponsor, replaceSponsorLogo, setSponsorStadiumLogo, deleteSponsor, moveSponsor, loadSponsorLogo, MAX_LOGO } from './sponsors.js';
 import { generatePrintForm, PRINT_FORMS, generateFlyer, generateLunchSummaryPdf } from './printforms.js';
 import { model as liveModel } from './results.js';
 import { savePropozicePdf, deletePropozicePdf, loadPropozicePdf, MAX_PDF } from './files.js';
@@ -31,7 +32,7 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-None-Match, Idempotency-Key, X-Order-Token, X-Filename',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-None-Match, Idempotency-Key, X-Order-Token, X-Filename, X-Name, X-Url',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Expose-Headers': 'ETag, X-Revision, X-Server-Time',
     'Access-Control-Max-Age': '86400',
@@ -220,6 +221,30 @@ export default {
       }
       if (url.pathname === '/api/health' && request.method === 'GET') return await health(request, env);
       if (url.pathname === '/api/public' && request.method === 'GET') return await publicModel(request, env);
+      const sl = url.pathname.match(/^\/api\/sponsor-logo\/(\d+)$/);
+      if (sl && request.method === 'GET') {
+        const f = await loadSponsorLogo(db(env), Number(sl[1]), url.searchParams.get('k') === 'stadion');
+        if (!f) throw new ApiError(404, 'Logo nenalezeno.');
+        return new Response(f.bytes, { status: 200, headers: { 'Content-Type': f.mime, ...SECURITY_HEADERS, ...corsHeaders(request, env), 'Cache-Control': 'public, max-age=86400, immutable' } });
+      }
+      if (url.pathname.startsWith('/api/admin/sponsors')) {
+        const admin = await requireAdmin(request, env);
+        const actor = `admin:${admin.email}`;
+        const m1 = url.pathname.match(/^\/api\/admin\/sponsors(?:\/(\d+))?(?:\/(logo|stadium-logo|move))?$/);
+        if (!m1) throw new ApiError(404, 'Neznámá adresa.');
+        const id = m1[1] ? Number(m1[1]) : null, sub = m1[2] || '';
+        const raw = async () => { if (Number(request.headers.get('Content-Length') || 0) > MAX_LOGO) throw new ApiError(413, 'Logo je větší než 3 MB.'); return new Uint8Array(await request.arrayBuffer()); };
+        const hdr = (h) => { try { return decodeURIComponent(request.headers.get(h) || ''); } catch { return ''; } };
+        let res;
+        if (!id && request.method === 'POST') { const b = await raw(); res = await withClient(env, ctx, (q) => addSponsor(q, b, hdr('X-Name'), hdr('X-Url'), actor)); }
+        else if (id && !sub && request.method === 'PUT') { const body = await readJson(request); res = await withClient(env, ctx, (q) => updateSponsor(q, id, body, actor)); }
+        else if (id && sub === 'logo' && request.method === 'PUT') { const b = await raw(); res = await withClient(env, ctx, (q) => replaceSponsorLogo(q, id, b, actor)); }
+        else if (id && sub === 'stadium-logo' && request.method === 'PUT') { const b = await raw(); res = await withClient(env, ctx, (q) => setSponsorStadiumLogo(q, id, b, actor)); }
+        else if (id && sub === 'move' && request.method === 'POST') { const body = await readJson(request); res = await withClient(env, ctx, (q) => moveSponsor(q, id, Number(body?.dir) < 0 ? -1 : 1, actor)); }
+        else if (id && !sub && request.method === 'DELETE') res = await withClient(env, ctx, (q) => deleteSponsor(q, id, actor));
+        else throw new ApiError(405, 'Nepodporovaná operace.');
+        return json(request, env, 200, res, { 'Cache-Control': 'no-store' });
+      }
       if (url.pathname === '/api/propozice.pdf' && request.method === 'GET') {
         const f = await loadPropozicePdf(db(env));
         if (!f) throw new ApiError(404, 'PDF propozic zatím není k dispozici.');
