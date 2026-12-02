@@ -41,7 +41,7 @@ test('Testovací režim: vše jen na testovacího příjemce s původní adresou
   assert.equal(m.to, 'marek.fikejs@gmail.com');
   assert.equal(m.cc, null);
   assert.match(m.subject, /^\[TEST\]/);
-  assert.match(m.body, /trener@example\.cz, kopie m\.kakos9@seznam\.cz/);
+  assert.match(m.body, /trener@example\.cz, kopie martin\.kakos@email\.cz/);
   assert.equal(applyMailMode({}, { to_addr: 'a@b.cz', subject: 's', body_text: 'b' }).to, 'marek.fikejs@gmail.com'); // výchozí = test
 });
 
