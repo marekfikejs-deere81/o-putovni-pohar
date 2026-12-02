@@ -9,9 +9,9 @@ import {
 } from './orders.js';
 import { startOAuth, finishOAuth, gmailSend } from './gmail.js';
 import { savePeriod, deletePeriod, setShootout, setLots, clearLots, setManualOrder, shiftSchedule, updateTeam, addTip, updateTip, moveTip, deleteTip, auditLog, resultChanges, setStadiumSlides } from './results.js';
-import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction } from './mail.js';
+import { processOutbox, maybeQueueSummary, queueTest, mailStatus, adminMailAction, summaryData, wantsSummaryPdf, summaryTimes } from './mail.js';
 import { reportPdf } from './report.js';
-import { generatePrintForm, PRINT_FORMS, generateFlyer } from './printforms.js';
+import { generatePrintForm, PRINT_FORMS, generateFlyer, generateLunchSummaryPdf } from './printforms.js';
 import { model as liveModel } from './results.js';
 import { savePropozicePdf, deletePropozicePdf, loadPropozicePdf, MAX_PDF } from './files.js';
 import fontRegular from '../fonts/DejaVuSans.ttf';
@@ -193,7 +193,14 @@ async function runMail(env, ctx) {
       if (!env.GOOGLE_CLIENT_ID || !env.TOKEN_ENCRYPTION_KEY) return;
       const [acc] = await q(`SELECT 1 FROM oauth_account WHERE provider = 'google'`);
       if (!acc) return;
-      await processOutbox(q, env, (msg) => gmailSend(env, q, msg));
+      // Souhrn obědů dostane PDF přílohu s aktuálním stavem v okamžiku odeslání.
+      const attach = async (row) => {
+        if (!wantsSummaryPdf(row)) return null;
+        const stage = /^Průběžný|\[ZKOUŠKA\] Průběžný/.test(row.subject) ? 'pre' : 'final';
+        const bytes = await generateLunchSummaryPdf(await summaryData(q), stage, { regular: fontRegular, bold: fontBold });
+        return [{ filename: stage === 'pre' ? 'souhrn_obedu_prubezny.pdf' : 'souhrn_obedu_po_uzaverce.pdf', mime: 'application/pdf', data: bytes }];
+      };
+      await processOutbox(q, env, (msg) => gmailSend(env, q, msg), { attach });
     });
   } catch (e) {
     console.error(JSON.stringify({ msg: 'mail run failed', error: String(e?.message || e) }));
@@ -381,7 +388,7 @@ export default {
       if (url.pathname === '/api/admin/mail' && request.method === 'GET') {
         await requireAdmin(request, env);
         const st = await withClient(env, ctx, (q) => mailStatus(q));
-        return json(request, env, 200, { ...st, mode: env.MAIL_MODE || 'test', testRecipients: env.MAIL_TEST_RECIPIENTS || '', summaryAt: env.SUMMARY_AT || '2026-12-13T07:00:00Z' }, { 'Cache-Control': 'no-store' });
+        return json(request, env, 200, { ...st, mode: env.MAIL_MODE || 'test', testRecipients: env.MAIL_TEST_RECIPIENTS || '', summaryAt: env.SUMMARY_AT || '2026-12-13T07:00:00Z', summaryTimes: summaryTimes(env).map((x) => x.at) }, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/admin/mail/test' && request.method === 'POST') {
         const admin = await requireAdmin(request, env);

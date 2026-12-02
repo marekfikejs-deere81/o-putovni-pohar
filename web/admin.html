@@ -245,7 +245,7 @@ async function renderMail() {
   app.innerHTML = `${banner()}${tabsHtml()}
     <section class="card"><h2>Gmail</h2>
       ${d.gmail ? `<p><span class="pill ok">spárováno</span> ${esc(d.gmail.email)} · ${fmt(d.gmail.updatedAt)}</p>` : '<p><span class="pill no">nespárováno</span> Potvrzení se zatím jen řadí do fronty.</p>'}
-      <p class="muted">Režim: <b>${d.mode === 'live' ? 'OSTRÝ – e-maily jdou týmům a Kakosovi' : 'TEST – všechny e-maily jdou jen na ' + esc(d.testRecipients || 'pořadatele')}</b>. Souhrn obědů: ${fmt(d.summaryAt)}.</p>
+      <p class="muted">Režim: <b>${d.mode === 'live' ? 'OSTRÝ – e-maily jdou týmům a Kakosovi' : 'TEST – všechny e-maily jdou jen na ' + esc(d.testRecipients || 'pořadatele')}</b>. Souhrn obědů pro Martina Kakose (s PDF přílohou): ${(d.summaryTimes || [d.summaryAt]).map(fmt).join(' a ')}.</p>
       <button class="btn" id="pair">${d.gmail ? 'Spárovat znovu' : 'Spárovat Gmail'}</button>
       ${d.gmail ? `<button class="btn secondary" id="testmail">Poslat zkušební e-mail mně</button> <button class="btn secondary" id="testsum">Poslat zkušební souhrn mně</button>` : ''}
     </section>

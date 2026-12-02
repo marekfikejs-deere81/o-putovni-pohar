@@ -23,13 +23,13 @@ export function applyMailMode(env, row) {
  * Zpracuje frontu: vybere splatné zprávy, označí je „sending“ (v transakci, SKIP LOCKED),
  * odešle a zapíše výsledek. Zprávy zaseknuté ve stavu „sending“ déle než 10 min přejdou do „unknown“.
  */
-export async function processOutbox(q, env, send, { limit = 10, now = new Date() } = {}) {
+export async function processOutbox(q, env, send, { limit = 10, now = new Date(), attach = null } = {}) {
   const nowIso = now.toISOString();
   await q(`UPDATE mail_outbox SET status = 'unknown', last_error = 'Odesílání přerušeno – zkontroluj ve Gmailu (Odeslané).'
            WHERE status = 'sending' AND next_attempt_at < $1::timestamptz - interval '10 minutes'`, [nowIso]);
   const batch = await withTx(q, async () => {
     const rows = await q(
-      `SELECT id, kind, to_addr, cc_addr, subject, body_text, attempts FROM mail_outbox
+      `SELECT id, kind, dedupe_key, to_addr, cc_addr, subject, body_text, attempts FROM mail_outbox
        WHERE status = 'pending' AND next_attempt_at <= $1 ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [nowIso, limit],
     );
@@ -43,6 +43,7 @@ export async function processOutbox(q, env, send, { limit = 10, now = new Date()
   for (const row of batch) {
     const msg = applyMailMode(env, row);
     try {
+      if (attach) { const att = await attach(row); if (att?.length) msg.attachments = att; }
       const id = await send({ from: SENDER, fromName: SENDER_NAME, ...msg });
       await q(`UPDATE mail_outbox SET status = 'sent', gmail_message_id = $2, sent_at = $3, last_error = NULL WHERE id = $1`, [row.id, id, nowIso]);
       results.push({ id: row.id, status: 'sent' });
@@ -65,49 +66,80 @@ export async function processOutbox(q, env, send, { limit = 10, now = new Date()
   return results;
 }
 
-/** Text souhrnu obědů ze skutečné databáze (včetně neobjednaných). */
-export async function buildSummary(q) {
-  const [t] = await q(`SELECT name, lunch_price_player_czk AS pp, lunch_price_staff_czk AS ps, lunch_menu AS menu FROM tournament WHERE id = $1`, [TOURNAMENT_ID]);
+/** Data souhrnu obědů ze skutečné databáze (včetně neobjednaných) – pro text e-mailu i PDF přílohu. */
+export async function summaryData(q) {
+  const [t] = await q(`SELECT name, day::text AS day, lunch_price_player_czk AS pp, lunch_price_staff_czk AS ps, lunch_menu AS menu FROM tournament WHERE id = $1`, [TOURNAMENT_ID]);
   const rows = await q(
-    `SELECT k.key, k.label, o.players, o.staff, o.note, o.email
+    `SELECT k.key, k.label, o.players, o.staff, o.note, o.email, o.updated_at
      FROM order_key k LEFT JOIN lunch_order o ON o.key = k.key
      ORDER BY CASE WHEN k.key = 'VLS' THEN 0 ELSE 1 END, k.label`,
   );
-  const ordered = rows.filter((r) => r.players !== null);
+  const teams = rows.map((r) => ({
+    key: r.key, label: r.label, ordered: r.players !== null,
+    players: r.players, staff: r.staff, note: r.note || '', email: r.email || '',
+    portions: r.players === null ? null : r.players + r.staff,
+    price: r.players === null ? null : r.players * t.pp + r.staff * t.ps,
+  }));
+  const ordered = teams.filter((x) => x.ordered);
   const P = ordered.reduce((a, r) => a + r.players, 0);
   const S = ordered.reduce((a, r) => a + r.staff, 0);
+  return { t, teams, ordered: ordered.length, missing: teams.filter((x) => !x.ordered), P, S, priceP: P * t.pp, priceS: S * t.ps, total: P * t.pp + S * t.ps };
+}
+
+/** Text souhrnu. stage: 'pre' = průběžný před uzávěrkou (10. 12.), 'final' = po uzávěrce (13. 12.). */
+export async function buildSummary(q, stage = 'final') {
+  const d = await summaryData(q);
+  const { t } = d;
+  const pre = stage === 'pre';
   const lines = [
     'Dobrý den,',
     '',
-    `posíláme souhrn objednaných obědů na ${t.name} (pondělí 28. 12. 2026) po uzávěrce 12. 12. 2026.`,
+    pre
+      ? `posíláme průběžný souhrn objednaných obědů na ${t.name} (pondělí 28. 12. 2026). Objednávky jsou otevřené do 12. 12. 2026 včetně.`
+      : `posíláme souhrn objednaných obědů na ${t.name} (pondělí 28. 12. 2026) po uzávěrce 12. 12. 2026.`,
     `Menu: ${t.menu} · hráč ${czk(t.pp)}, realizační tým ${czk(t.ps)}.`,
+    'Přehled je také v přiloženém PDF.',
     '',
-    ...rows.map((r) => r.players === null
-      ? `• ${r.label}: NEOBJEDNÁNO`
-      : `• ${r.label}: hráči ${r.players}, realizační tým ${r.staff}, celkem ${r.players + r.staff} porcí (${czk(r.players * t.pp + r.staff * t.ps)})`
-        + ` · ${r.email}`),
+    ...(d.missing.length
+      ? [`!!! ZATÍM NEOBJEDNALI (${d.missing.length}) – ${pre ? 'prosíme zaurgovat' : 'po uzávěrce bez objednávky'}:`, ...d.missing.map((r) => `    ✗ ${r.label}`), '']
+      : ['Objednaly všechny týmy.', '']),
+    'Objednávky podle týmů:',
+    ...d.teams.map((r) => r.ordered
+      ? `• ${r.label}: hráči ${r.players}, realizační tým ${r.staff}, celkem ${r.portions} porcí (${czk(r.price)}) · ${r.email}${r.note ? ` · pozn.: ${r.note}` : ''}`
+      : `• ${r.label}: NEOBJEDNÁNO`),
     '',
-    `Objednalo: ${ordered.length} z ${rows.length}`,
-    `Celkem hráči: ${P}, realizační tým: ${S}`,
-    `CELKEM PORCÍ: ${P + S}`,
-    `CELKOVÁ CENA: ${czk(P * t.pp + S * t.ps)} (hráči ${czk(P * t.pp)} + realizační tým ${czk(S * t.ps)})`,
+    `Objednalo: ${d.ordered} z ${d.teams.length}`,
+    `Celkem hráči: ${d.P}, realizační tým: ${d.S}`,
+    `CELKEM PORCÍ: ${d.P + d.S}`,
+    `CELKOVÁ CENA: ${czk(d.total)} (hráči ${czk(d.priceP)} + realizační tým ${czk(d.priceS)})`,
     '',
     'HC Rytíři Vlašim',
   ];
-  return { subject: `Souhrn obědů – ${t.name} – ${P + S} porcí`, body: lines.join('\n') };
+  const subject = pre
+    ? `Průběžný souhrn obědů – ${t.name} – objednalo ${d.ordered} z ${d.teams.length}`
+    : `Souhrn obědů – ${t.name} – ${d.P + d.S} porcí`;
+  return { subject, body: lines.join('\n') };
+}
+
+/** Termíny souhrnů pro Martina Kakose (UTC). 10. 12. průběžný, 13. 12. po uzávěrce – obojí 8:00 Praha. */
+export function summaryTimes(env) {
+  const list = String(env.SUMMARY_TIMES || '2026-12-10T07:00:00Z,' + (env.SUMMARY_AT || '2026-12-13T07:00:00Z'))
+    .split(',').map((x) => x.trim()).filter(Boolean).sort();
+  return list.map((at, i) => ({ at, stage: i === list.length - 1 ? 'final' : 'pre' }));
 }
 
 /**
- * Zařadí souhrn do fronty, pokud nastal čas a ještě nebyl zařazen. Jediný klíč na turnaj a uzávěrku,
- * takže po výpadku se zmeškaný souhrn odešle právě jednou.
+ * Zařadí souhrn do fronty, pokud nastal jeho čas a ještě nebyl zařazen. Jediný klíč na turnaj a termín,
+ * takže po výpadku se zmeškaný souhrn odešle právě jednou – ale jen ten poslední splatný (zastaralý průběžný ne).
  */
 export async function maybeQueueSummary(q, env, now = new Date()) {
-  const at = env.SUMMARY_AT || '2026-12-13T07:00:00Z';
-  if (now < new Date(at)) return false;
+  const due = summaryTimes(env).filter((x) => now >= new Date(x.at));
+  if (!due.length) return false;
+  const { at, stage } = due[due.length - 1];
   const key = `summary:${TOURNAMENT_ID}:${at}`;
   const [exists] = await q(`SELECT 1 FROM mail_outbox WHERE dedupe_key = $1`, [key]);
   if (exists) return false;
-  const s = await buildSummary(q);
+  const s = await buildSummary(q, stage);
   const ins = await q(
     `INSERT INTO mail_outbox (kind, dedupe_key, to_addr, subject, body_text) VALUES ('lunch_summary', $1, $2, $3, $4)
      ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
@@ -116,10 +148,13 @@ export async function maybeQueueSummary(q, env, now = new Date()) {
   return ins.length > 0;
 }
 
+/** Má zpráva dostat PDF přílohu se souhrnem obědů? */
+export const wantsSummaryPdf = (row) => row.kind === 'lunch_summary' || String(row.dedupe_key || '').startsWith('test:summary:');
+
 /** Zkušební souhrn / zkušební e-mail na žádost správce (vždy jen pořadateli). */
 export async function queueTest(q, kind, to) {
   const key = `test:${kind}:${Date.now()}`;
-  const s = kind === 'summary' ? await buildSummary(q)
+  const s = kind === 'summary' ? await buildSummary(q, new Date() < new Date('2026-12-13T00:00:00+01:00') ? 'pre' : 'final')
     : { subject: 'Zkušební e-mail – O putovní pohár', body: 'Tento e-mail ověřuje, že odesílání z webu turnaje funguje.\n\nHC Rytíři Vlašim' };
   await q(`INSERT INTO mail_outbox (kind, dedupe_key, to_addr, subject, body_text) VALUES ('test', $1, $2, $3, $4)`,
     [key, to, `[ZKOUŠKA] ${s.subject}`, s.body]);

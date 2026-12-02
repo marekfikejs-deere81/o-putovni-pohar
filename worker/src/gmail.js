@@ -117,20 +117,30 @@ const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const b64url = (s) => b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const encodeHeader = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
 
-/** Zpráva RFC 5322 v UTF-8 (tělo base64, řádky po 76 znacích). */
-export function buildMime({ from, fromName, to, cc, subject, body }) {
+const bytesB64 = (u8) => { let out = ''; for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(out); };
+
+/** Zpráva RFC 5322 v UTF-8 (tělo base64, řádky po 76 znacích); volitelně přílohy [{ filename, mime, data: Uint8Array }]. */
+export function buildMime({ from, fromName, to, cc, subject, body, attachments }) {
   const bodyB64 = b64(body.replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n');
-  return [
+  const head = [
     `From: ${fromName ? `${encodeHeader(fromName)} <${from}>` : from}`,
     `To: ${to}`,
     cc ? `Cc: ${cc}` : null,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    bodyB64,
-  ].filter((l) => l !== null).join('\r\n');
+  ].filter((l) => l !== null);
+  if (!attachments?.length) {
+    return [...head, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyB64].join('\r\n');
+  }
+  const boundary = `=_pohar_${Math.random().toString(36).slice(2)}`;
+  const parts = [`--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyB64];
+  for (const a of attachments) {
+    const name = encodeHeader(a.filename);
+    parts.push(`--${boundary}`, `Content-Type: ${a.mime || 'application/octet-stream'}; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`,
+      'Content-Transfer-Encoding: base64', '', bytesB64(a.data).replace(/.{76}/g, '$&\r\n'));
+  }
+  parts.push(`--${boundary}--`, '');
+  return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, '', ...parts].join('\r\n');
 }
 
 /** Odešle zprávu. Vrací ID zprávy Gmailu, nebo vyhodí MailError s typem výsledku. */

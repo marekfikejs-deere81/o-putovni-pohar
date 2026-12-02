@@ -93,11 +93,43 @@ test('Souhrn: všech 9 řádků vč. NEOBJEDNÁNO a výslovné nuly, součty a c
 test('Souhrn se zařadí až v čase a jen jednou (i po výpadku)', async () => {
   const { q } = await setup();
   const env = { SUMMARY_AT: '2026-12-13T07:00:00Z' };
+  assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-10T06:59:59Z')), false);
+  assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-10T07:00:00Z')), true); // 10. 12. 8:00 průběžný
+  assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-11T10:00:00Z')), false);
   assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-13T06:59:59Z')), false);
   assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-13T09:30:00Z')), true); // dohnání po výpadku
   assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-13T10:00:00Z')), false);
-  const [m] = await q(`SELECT kind, to_addr, cc_addr FROM mail_outbox`);
-  assert.deepEqual(m, { kind: 'lunch_summary', to_addr: 'martin.kakos@email.cz', cc_addr: null });
+  const ms = await q(`SELECT kind, to_addr, cc_addr, subject FROM mail_outbox ORDER BY id`);
+  assert.equal(ms.length, 2);
+  assert.deepEqual(ms.map((m) => [m.kind, m.to_addr, m.cc_addr]), [['lunch_summary', 'martin.kakos@email.cz', null], ['lunch_summary', 'martin.kakos@email.cz', null]]);
+  assert.match(ms[0].subject, /^Průběžný souhrn obědů/);
+  assert.match(ms[1].subject, /^Souhrn obědů/);
+});
+
+test('Zmeškaný průběžný souhrn se po 13. 12. už neposílá, jen konečný', async () => {
+  const { q } = await setup();
+  assert.equal(await maybeQueueSummary(q, {}, new Date('2026-12-13T08:00:00Z')), true);
+  assert.equal(await maybeQueueSummary(q, {}, new Date('2026-12-13T09:00:00Z')), false);
+  const ms = await q(`SELECT subject FROM mail_outbox`);
+  assert.equal(ms.length, 1); assert.match(ms[0].subject, /^Souhrn obědů/);
+});
+
+test('Souhrn: PDF příloha v MIME a seznam neobjednaných', async () => {
+  const { q, tok } = await setup();
+  await submitTeamOrder(q, tok.CEB, ok, 'k-ceb-002', '2026-12-01T10:00:00Z');
+  const s = await buildSummary(q, 'pre');
+  assert.match(s.body, /ZATÍM NEOBJEDNALI \(8\) – prosíme zaurgovat/);
+  const { summaryData } = await import('../worker/src/mail.js');
+  const { generateLunchSummaryPdf } = await import('../worker/src/printforms.js');
+  const { readFileSync } = await import('node:fs');
+  const fonts = { regular: readFileSync(new URL('../worker/fonts/DejaVuSans.ttf', import.meta.url)), bold: readFileSync(new URL('../worker/fonts/DejaVuSans-Bold.ttf', import.meta.url)) };
+  const pdf = await generateLunchSummaryPdf(await summaryData(q), 'pre', fonts);
+  assert.ok(pdf.length > 1000);
+  const { buildMime } = await import('../worker/src/gmail.js');
+  const mime = buildMime({ from: 'a@b.cz', to: 'c@d.cz', subject: 'Souhrn', body: 'Text', attachments: [{ filename: 'souhrn.pdf', mime: 'application/pdf', data: pdf }] });
+  assert.match(mime, /multipart\/mixed/);
+  assert.match(mime, /filename="souhrn.pdf"/);
+  if (process.env.PRINT_OUT) (await import('node:fs')).writeFileSync(`${process.env.PRINT_OUT}/souhrn.pdf`, pdf);
 });
 
 test('Zkušební e-mail jde jen na zadanou adresu', async () => {

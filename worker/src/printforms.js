@@ -491,3 +491,104 @@ export async function generateFlyer(m, which, fonts, logoBytes) {
   }
   return pdf.save();
 }
+
+// ---------- PDF souhrn objednaných obědů (příloha e-mailu pro Martina Kakose) ----------
+const czkPdf = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Kč`;
+const MISS_BG = hex('#fde2e2'), MISS = hex('#b91c1c'), OKBG = hex('#e8f5ec'), OK = hex('#15803d');
+
+/**
+ * @param d výsledek summaryData() z mail.js
+ * @param stage 'pre' | 'final'
+ */
+export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new Date()) {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  pdf.setTitle('Souhrn objednaných obědů');
+  pdf.setAuthor('HC Rytíři Vlašim');
+  const f = await pdf.embedFont(fonts.regular, { subset: true });
+  const fb = await pdf.embedFont(fonts.bold, { subset: true });
+  const [W, H] = A4L;
+  const pg = new Pg(pdf.addPage(A4L), f, fb);
+  const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' }).format(generatedAt);
+  const x = 12 * mm, width = W - 24 * mm;
+  pg.text('Souhrn objednaných obědů', x, H - 16 * mm, 18, { b: true, color: NAVY });
+  pg.text(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně' : 'Konečný stav po uzávěrce objednávek 12. 12. 2026',
+    x, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : OK });
+  pg.text(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku`, x, H - 28 * mm, 9, { color: GREY });
+  pg.right(`Stav k ${stamp}`, x + width, H - 16 * mm, 10, { b: true, color: NAVY });
+
+  // souhrnné boxy
+  const by = H - 50 * mm, bh = 16 * mm, gap = 4 * mm, bw = (width - 3 * gap) / 4;
+  const boxes = [
+    ['Objednalo', `${d.ordered} z ${d.teams.length}`, d.missing.length ? MISS : OK, d.missing.length ? `${d.missing.length} bez objednávky` : 'všechny týmy'],
+    ['Porcí celkem', String(d.P + d.S), NAVY, `hráči ${d.P} + realizační tým ${d.S}`],
+    ['Celková cena', czkPdf(d.total), NAVY, `hráči ${czkPdf(d.priceP)} + RT ${czkPdf(d.priceS)}`],
+    ['Cena za porci', `${czkPdf(d.t.pp)} / ${czkPdf(d.t.ps)}`, NAVY, 'hráč / realizační tým'],
+  ];
+  boxes.forEach(([lab, val, col, sub], i) => {
+    const bx = x + i * (bw + gap);
+    pg.box(bx, by, bw, bh, col, 1.2);
+    pg.text(lab, bx + 3 * mm, by + bh - 4.5 * mm, 8, { color: GREY });
+    pg.text(val, bx + 3 * mm, by + 5.5 * mm, pg.fit(val, 15, true, bw - 6 * mm), { b: true, color: col });
+    pg.right(sub, bx + bw - 3 * mm, by + 1.8 * mm, 6.8, { color: GREY });
+  });
+
+  // tabulka
+  const cols = [62, 20, 26, 18, 26, 62].map((v) => v * mm);
+  cols.push(width - cols.reduce((a, b) => a + b, 0));
+  const heads = ['Tým', 'Hráči', 'Realizační tým', 'Porcí', 'Cena', 'E-mail objednatele', 'Poznámka'];
+  let y = by - 8 * mm;
+  const headH = 8 * mm, rowH = 9.2 * mm;
+  pg.fill(x, y - headH, width, headH, NAVY);
+  let cx = x;
+  heads.forEach((h, i) => { const c = i >= 1 && i <= 4; if (c) pg.center(h, cx + cols[i] / 2, y - headH / 2 - 3, 8.5, { b: true, color: WHITE }); else pg.text(h, cx + 2.5 * mm, y - headH / 2 - 3, 8.5, { b: true, color: WHITE }); cx += cols[i]; });
+  y -= headH;
+  const hlines = [];
+  d.teams.forEach((r, i) => {
+    const yb = y - rowH, mid = yb + rowH / 2 - 3;
+    if (!r.ordered) pg.fill(x, yb, width, rowH, MISS_BG);
+    else if (i % 2) pg.fill(x, yb, width, rowH, ZEBRA);
+    let c0 = x;
+    pg.text(r.label, c0 + 2.5 * mm, mid, pg.fit(r.label, 9.5, true, cols[0] - 5 * mm), { b: true, color: r.ordered ? BLACK : MISS });
+    c0 += cols[0];
+    if (!r.ordered) {
+      const span = cols[1] + cols[2] + cols[3] + cols[4];
+      pg.center('NEOBJEDNÁNO', c0 + span / 2, mid, 10, { b: true, color: MISS });
+      pg.text(stage === 'pre' ? '← zaurgovat' : 'bez objednávky po uzávěrce', c0 + span + 2.5 * mm, mid, 8.5, { b: true, color: MISS });
+    } else {
+      [String(r.players), String(r.staff), String(r.portions), czkPdf(r.price)].forEach((v, j) => {
+        pg.center(v, c0 + cols[1 + j] / 2, mid, j === 2 ? 10.5 : 10, { b: j >= 2, color: j === 2 ? NAVY : BLACK });
+        c0 += cols[1 + j];
+      });
+      pg.text(r.email, c0 + 2.5 * mm, mid, pg.fit(r.email, 8.5, false, cols[5] - 5 * mm), { color: TXT });
+      c0 += cols[5];
+      const note = r.note.length > 60 ? `${r.note.slice(0, 58)}…` : r.note;
+      pg.text(note, c0 + 2.5 * mm, mid, pg.fit(note, 8, false, cols[6] - 5 * mm), { color: TXT });
+    }
+    hlines.push(yb);
+    let vx = x;
+    cols.slice(0, -1).forEach((w, j) => { vx += w; if (r.ordered || j === 0 || j >= 4) pg.line(vx, yb, vx, yb + rowH, GRID, 0.4); });
+    y = yb;
+  });
+  for (const hy of hlines) pg.line(x, hy, x + width, hy, GRID, 0.4);
+  // součet
+  const th = 10 * mm, yb = y - th, mid = yb + th / 2 - 3.5;
+  pg.fill(x, yb, width, th, NAVY);
+  let c0 = x;
+  pg.text('CELKEM ZA TURNAJ', c0 + 2.5 * mm, mid, 10, { b: true, color: WHITE }); c0 += cols[0];
+  [String(d.P), String(d.S), String(d.P + d.S), czkPdf(d.total)].forEach((v, j) => { pg.center(v, c0 + cols[1 + j] / 2, mid, 11, { b: true, color: WHITE }); c0 += cols[1 + j]; });
+  pg.text(`objednalo ${d.ordered} z ${d.teams.length} · hráči ${czkPdf(d.priceP)} + realizační tým ${czkPdf(d.priceS)}`, c0 + 2.5 * mm, mid, 8.5, { color: WHITE });
+  const tableTop = by - 8 * mm;
+  pg.box(x, yb, width, tableTop - yb, FRAME, 0.8);
+  y = yb - 7 * mm;
+  if (d.missing.length) {
+    const txt = `Zatím neobjednali (${d.missing.length}): ${d.missing.map((r) => r.label).join(', ')}`;
+    pg.fill(x, y - 3 * mm, width, 8 * mm, MISS_BG);
+    pg.text(txt, x + 3 * mm, y, pg.fit(txt, 10, true, width - 6 * mm), { b: true, color: MISS });
+    y -= 9 * mm;
+  }
+  if (d.t.menu) pg.text(`Menu: ${d.t.menu}`, x, y, 8.5, { color: GREY });
+  pg.text('HC Rytíři Vlašim · www.vlasimskypohar.cz', x, 7 * mm, 7, { color: GREY });
+  pg.right(`Vytvořeno ${stamp}`, x + width, 7 * mm, 7, { color: GREY });
+  return pdf.save();
+}
