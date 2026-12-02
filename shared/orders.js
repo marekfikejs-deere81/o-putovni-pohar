@@ -2,7 +2,7 @@
 import { toHHMM } from './schedule.js';
 
 export const NOTE_MAX = 100;
-export const ORGANIZER_CC = 'm.kakos9@seznam.cz';
+export const ORGANIZER_CC = 'martin.kakos@email.cz';
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Ověří vstup formuláře. Vrací { value, errors }; errors je objekt pole → česká hláška. */

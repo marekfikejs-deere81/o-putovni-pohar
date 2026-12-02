@@ -89,7 +89,7 @@ test('Tým odešle jednou: dvojklik = jedna objednávka, druhé odeslání odmí
     (SELECT count(*)::int FROM mail_outbox) m, (SELECT revision::int FROM tournament) r`);
   assert.deepEqual(c, { o: 1, h: 1, m: 1, r: 1 });
   const [mail] = await q(`SELECT to_addr, cc_addr, status, dedupe_key FROM mail_outbox`);
-  assert.deepEqual(mail, { to_addr: 'trener@example.cz', cc_addr: 'm.kakos9@seznam.cz', status: 'pending', dedupe_key: 'order:BEN:v1' });
+  assert.deepEqual(mail, { to_addr: 'trener@example.cz', cc_addr: 'martin.kakos@email.cz', status: 'pending', dedupe_key: 'order:BEN:v1' });
   const v = await teamOrderView(q, tok.BEN, BEFORE);
   assert.equal(v.order.players, 12);
 });
@@ -125,14 +125,14 @@ test('Správce: změna po uzávěrce s verzí, historií, auditem a novým potvr
   assert.match(mail.subject, /^Změna objednávky/);
   const [m2] = await q(`SELECT to_addr, cc_addr, body_text FROM mail_outbox WHERE dedupe_key = 'order:LIT:v2'`);
   assert.equal(m2.to_addr, ok.email);
-  assert.equal(m2.cc_addr, 'm.kakos9@seznam.cz');
+  assert.equal(m2.cc_addr, 'martin.kakos@email.cz');
   assert.match(m2.body_text, new RegExp(`Původní objednávka: hráči ${ok.players}, realizační tým ${ok.staff}`));
   assert.match(m2.body_text, new RegExp(`Nová objednávka: +hráči 14, realizační tým ${ok.staff}`));
   // změna e-mailu: jde na původní adresu, nová v kopii spolu s pořadatelem
   await adminSaveOrder(q, 'LIT', { ...ok, players: 12, email: 'novy@example.cz', version: 2 }, 'admin:marek', AFTER);
   const [m3] = await q(`SELECT to_addr, cc_addr, body_text FROM mail_outbox WHERE dedupe_key = 'order:LIT:v3'`);
   assert.equal(m3.to_addr, ok.email);
-  assert.equal(m3.cc_addr, 'm.kakos9@seznam.cz, novy@example.cz');
+  assert.equal(m3.cc_addr, 'martin.kakos@email.cz, novy@example.cz');
   assert.match(m3.body_text, /Původní objednávka: hráči 14/);
   const list = await adminListOrders(q);
   assert.equal(list.length, 9);

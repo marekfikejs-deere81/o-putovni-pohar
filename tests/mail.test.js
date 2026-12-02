@@ -29,7 +29,7 @@ test('Úspěšné odeslání: To tým, Cc pořadatel, stav sent s ID zprávy, po
   const r = await processOutbox(q, LIVE, async (m) => { sent.push(m); return 'gmail-123'; });
   assert.deepEqual(r, [{ id: 1, status: 'sent' }]);
   assert.equal(sent[0].to, 'trener@example.cz');
-  assert.equal(sent[0].cc, 'm.kakos9@seznam.cz');
+  assert.equal(sent[0].cc, 'martin.kakos@email.cz');
   assert.equal(sent[0].from, 'marek.fikejs@gmail.com');
   assert.deepEqual(await status(q), [{ dedupe_key: 'order:BEN:v1', status: 'sent', attempts: 1, gmail_message_id: 'gmail-123' }]);
   assert.deepEqual(await processOutbox(q, LIVE, async () => 'x'), []);
@@ -37,7 +37,7 @@ test('Úspěšné odeslání: To tým, Cc pořadatel, stav sent s ID zprávy, po
 
 test('Testovací režim: vše jen na testovacího příjemce s původní adresou v textu', async () => {
   const m = applyMailMode({ MAIL_MODE: 'test', MAIL_TEST_RECIPIENTS: 'marek.fikejs@gmail.com' },
-    { to_addr: 'trener@example.cz', cc_addr: 'm.kakos9@seznam.cz', subject: 'Objednávka', body_text: 'Text' });
+    { to_addr: 'trener@example.cz', cc_addr: 'martin.kakos@email.cz', subject: 'Objednávka', body_text: 'Text' });
   assert.equal(m.to, 'marek.fikejs@gmail.com');
   assert.equal(m.cc, null);
   assert.match(m.subject, /^\[TEST\]/);
@@ -97,7 +97,7 @@ test('Souhrn se zařadí až v čase a jen jednou (i po výpadku)', async () => 
   assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-13T09:30:00Z')), true); // dohnání po výpadku
   assert.equal(await maybeQueueSummary(q, env, new Date('2026-12-13T10:00:00Z')), false);
   const [m] = await q(`SELECT kind, to_addr, cc_addr FROM mail_outbox`);
-  assert.deepEqual(m, { kind: 'lunch_summary', to_addr: 'm.kakos9@seznam.cz', cc_addr: null });
+  assert.deepEqual(m, { kind: 'lunch_summary', to_addr: 'martin.kakos@email.cz', cc_addr: null });
 });
 
 test('Zkušební e-mail jde jen na zadanou adresu', async () => {
