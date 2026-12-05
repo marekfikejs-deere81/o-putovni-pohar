@@ -22,7 +22,7 @@ test('Prázdný turnaj: model ze seedu, pořadí „–“, obědy z kotev, nasa
   const m = await model();
   assert.equal(m.revision, 0);
   assert.equal(m.teams.length, 10);
-  assert.deepEqual(m.teams.filter((t) => t.group === 'A').map((t) => t.code), ['VLA', 'BEN', 'CEB', 'MBL', 'LIT']);
+  assert.deepEqual(m.teams.filter((t) => t.group === 'A').map((t) => t.code), ['VLA', 'BEN', 'CEB', 'MBL', '???']);
   assert.equal(m.blocks.length, 20);
   assert.equal(m.blocks[0].from, 470); // 7:50
   assert.equal(m.blocks.at(-1).to, 1080);
@@ -74,9 +74,9 @@ test('Zobrazení: Vlašim první v křížové tabulce vždy, v pořadí jen do 
   const { exec, model } = await setup();
   let m = await model();
   const code = (id) => m.teams.find((t) => t.id === id).code;
-  assert.deepEqual(m.groups.A.order.map(code), ['VLA', 'BEN', 'CEB', 'MBL', 'LIT']);
+  assert.deepEqual(m.groups.A.order.map(code), ['VLA', 'BEN', 'CEB', 'MBL', '???']);
   assert.deepEqual(m.groups.B.order.map(code), ['VLB', 'SVE', 'SLA', 'KOB', 'PLZ']);
-  assert.deepEqual(m.groups.A.rows.map((r) => code(r.id)), ['VLA', 'BEN', 'CEB', 'MBL', 'LIT']);
+  assert.deepEqual(m.groups.A.rows.map((r) => code(r.id)), ['VLA', 'BEN', 'CEB', 'MBL', '???']);
   await exec(P(0, 1, 1, 3)); // VLA × BEN 1:3 → Benešov vede
   m = await model();
   assert.equal(code(m.groups.A.rows[0].id), 'BEN');

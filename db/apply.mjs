@@ -86,7 +86,7 @@ export async function seed(exec, log = console.log) {
     }
     // Objednatelé: Vlašim A + B společně (VLS), ostatních osm po jednom.
     const keys = [['VLS', 'HC Rytíři Vlašim A + B', ['VLA', 'VLB']],
-      ...teams.filter((t) => !['VLA', 'VLB'].includes(t.code)).map((t) => [t.code, t.name, [t.code]])];
+      ...teams.filter((t) => !['VLA', 'VLB'].includes(t.code)).map((t) => [t.orderKey || t.code, t.name, [t.code]])];
     for (const [key, label, codes] of keys) {
       await exec(`INSERT INTO order_key (key, label) VALUES ($1,$2) ON CONFLICT (key) DO NOTHING`, [key, label]);
       for (const code of codes) {

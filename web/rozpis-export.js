@@ -214,7 +214,7 @@ export function download(blob, name) {
 }
 
 // ---------- Obědy – časová okna (A4 na šířku) ----------
-const LSHORT = { VLA: 'Vlašim A', VLB: 'Vlašim B', BEN: 'Benešov', CEB: 'Budějovice', MBL: 'Boleslav', LIT: 'Litvínov', SVE: 'Světlá', SLA: 'Slavia', KOB: 'Kobra', PLZ: 'Plzeň' };
+const LSHORT = { VLA: 'Vlašim A', VLB: 'Vlašim B', BEN: 'Benešov', CEB: 'Budějovice', MBL: 'Boleslav', SVE: 'Světlá', SLA: 'Slavia', KOB: 'Kobra', PLZ: 'Plzeň' };
 const lname = (t) => (t ? LSHORT[t.code] || t.name : '');
 
 export async function drawLunches(M, base = '') {

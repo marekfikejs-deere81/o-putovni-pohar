@@ -224,7 +224,7 @@ export async function updateTeam(q, id, body, actor) {
   const code = String(body?.code ?? '').trim().toUpperCase();
   const color = String(body?.color ?? '').trim();
   if (!line1 || line1.length > 30 || line2.length > 30) throw new ApiError(422, 'Název: první řádek povinný, každý řádek nejvýše 30 znaků.');
-  if (!/^[A-Z]{2,4}$/.test(code)) throw new ApiError(422, 'Zkratka musí mít 2–4 velká písmena.');
+  if (!/^([A-Z]{2,4}|\?{1,3})$/.test(code)) throw new ApiError(422, 'Zkratka musí mít 2–4 velká písmena (nebo ??? pro neznámý tým).');
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new ApiError(422, 'Barva ve tvaru #RRGGBB.');
   return withTx(q, async () => {
     const [prev] = await q(`SELECT name, line1, line2, code, color FROM team WHERE id = $1`, [Number(id)]);

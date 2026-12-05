@@ -57,17 +57,18 @@
   },
   {
     "id": 9,
-    "code": "LIT",
-    "name": "HC Verva Litvínov",
+    "code": "???",
+    "name": "Tým bude upřesněn",
     "lines": [
-      "HC Verva",
-      "Litvínov"
+      "Tým bude",
+      "upřesněn"
     ],
     "group": "A",
     "slot": 5,
-    "color": "#f4df00",
-    "web": "loga/web/LIT.png",
-    "stadium": "loga/stadion/LIT.png"
+    "color": "#6b7280",
+    "web": "loga/web/TBD.png",
+    "stadium": "loga/stadion/TBD.png",
+    "orderKey": "LIT"
   },
   {
     "id": 1,

@@ -87,7 +87,7 @@ test('Přejímka „Časy“: hraniční okamžiky', () => {
   assert.equal(at('17:30').title, 'Vyhlášení výsledků a předání cen');
   assert.equal(at('18:00'), null);
   const next = nextGameBlock(blocks, toMinutes('09:00'));
-  assert.deepEqual(next.games.map((x) => `${x.home}×${x.away}`), ['VLA×LIT', 'VLB×PLZ']);
+  assert.deepEqual(next.games.map((x) => `${x.home}×${x.away}`), ['VLA×???', 'VLB×PLZ']);
   assert.equal(minutesUntil(next.from, toMinutes('09:00') * 60), 15);
   assert.equal(minutesUntil(next.from, toMinutes('09:00') * 60 + 1), 15); // zaokrouhleno nahoru
 });
