@@ -108,6 +108,10 @@ dialog h3{margin-top:0}
 .status.off{background:#fdecea;color:#9a2a1c}
 footer{padding:18px;text-align:center;font-size:13px;color:#557184;border-top:1px solid #e3ebf1}
 nav.t7 button{font-size:clamp(9.5px,2.55vw,12px);overflow-wrap:normal;letter-spacing:-.01em}
+nav.t8 button{font-size:clamp(8.6px,2.3vw,12px);padding-left:1px;padding-right:1px}
+#mapwrap iframe{display:block;width:100%;border:0;background:#e5e7eb}
+body.mapmode footer,body.mapmode #status,body.mapmode #panel{display:none}
+body.mapmode main{padding-bottom:0}
 .spgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .spgrid a,.spgrid div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #d7e3ec;border-radius:12px;padding:14px 10px;min-height:120px;text-decoration:none;color:#123}
 .spgrid img{max-width:100%;max-height:80px;object-fit:contain}
@@ -140,9 +144,10 @@ footer a,footer button{color:#124f83;background:none;border:0;padding:4px 6px;mi
   </header>
   <div class="status" id="status" role="status"><span>Načítání…</span><span></span></div>
   <section id="panel"><p>Načítání turnaje…</p></section>
+  <div id="mapwrap" hidden></div>
   <footer>
     <div id="spfoot"></div>
-    <a href="hokej-mapa/">Mapa hokejových klubů</a> · <a href="soukromi.html">Ochrana údajů</a>
+    <a href="soukromi.html">Ochrana údajů</a>
   </footer>
   <nav id="nav"></nav>
 </main>
@@ -157,7 +162,7 @@ const TZ = 'Europe/Prague';
 const DAY = '2026-12-28';
 const POLL_MS = 5000;
 const RINK = { A: 'pod časomírou', B: 'pod restaurací' };
-const TABS = [['prehled', 'Přehled'], ['program', 'Program'], ['umisteni', 'Umístění'], ['rodice', 'Pro rodiče'], ['obedy', 'Obědy'], ['propozice', 'Propozice']];
+const TABS = [['prehled', 'Přehled'], ['program', 'Program'], ['umisteni', 'Umístění'], ['rodice', 'Pro rodiče'], ['obedy', 'Obědy'], ['propozice', 'Propozice'], ['mapa', 'Mapa klubů']];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -415,15 +420,32 @@ function pageSponzori() {
       return x.url && /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div>`;
 }
 
-const PAGES = { sponzori: pageSponzori, prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
+const PAGES = { mapa: () => '', sponzori: pageSponzori, prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
 
 // ---------- vykreslení a obnova ----------
+// Mapa hokejových klubů (hokej-mapa/) uvnitř webu – iframe se vytvoří jednou a při obnově dat se nepřekresluje.
+function sizeMap() {
+  const w = $('mapwrap'), f = w.querySelector('iframe');
+  if (!f || w.hidden) return;
+  const top = w.getBoundingClientRect().top + window.scrollY, nav = $('nav').offsetHeight || 60;
+  f.style.height = Math.max(320, window.innerHeight - top - nav) + 'px';
+}
+function showMap(on) {
+  const w = $('mapwrap');
+  document.body.classList.toggle('mapmode', on);
+  w.hidden = !on;
+  if (on && !w.firstChild) w.innerHTML = '<iframe src="hokej-mapa/" title="Mapa hokejových klubů" allow="geolocation"></iframe>';
+  if (on) requestAnimationFrame(sizeMap);
+}
+window.addEventListener('resize', sizeMap);
+
 function render() {
   if (!M) return;
   if (!PAGES[page]) page = 'prehled';
   const tabs = (M.sponsors || []).length ? [...TABS, ['sponzori', 'Sponzoři']] : TABS;
   if (page === 'sponzori' && tabs === TABS) page = 'prehled';
-  $('nav').style.setProperty('--tabs', tabs.length); $('nav').classList.toggle('t7', tabs.length > 6);
+  $('nav').style.setProperty('--tabs', tabs.length); $('nav').classList.toggle('t7', tabs.length > 6); $('nav').classList.toggle('t8', tabs.length > 7);
+  showMap(page === 'mapa');
   $('nav').innerHTML = tabs.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
   $('spfoot').innerHTML = (M.sponsors || []).length && page !== 'sponzori'
     ? `<div class="spstrip">${M.sponsors.map((x) => `<button data-page="sponzori" title="${esc(x.name)}" style="padding:0;border:0;background:none"><img src="${esc(api + x.logo)}" alt="${esc(x.name)}" loading="lazy"></button>`).join('')}</div>` : '';
