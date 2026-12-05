@@ -28,8 +28,18 @@ td,th{padding:5px 2px;text-align:center;border-bottom:1px solid #dae3ea}
 th{font-size:12px;color:#567389;background:#eef5fa;font-weight:600}
 button{font:inherit;color:#143854;border:1px solid #c5d6e2;background:#fff;border-radius:9px;min-height:44px;padding:7px 12px;cursor:pointer}
 button.on{background:#114b83;color:#fff;border-color:#114b83}
-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#fbfdff;border-top:1px solid #ccdce7;width:min(100%,530px);display:grid;grid-template-columns:repeat(var(--tabs,6),minmax(0,1fr));padding:4px 2px max(4px,env(safe-area-inset-bottom));z-index:5}
-nav button{border:0;font-size:clamp(10.5px,2.9vw,13px);padding:6px 1px;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#fbfdff;border-top:1px solid #ccdce7;width:min(100%,530px);padding:4px 0 max(4px,env(safe-area-inset-bottom));z-index:5}
+#navs{display:flex;gap:2px;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 4px;scroll-snap-type:x proximity}
+#navs::-webkit-scrollbar{display:none}
+.navarr{position:absolute;top:0;bottom:0;width:44px;border:0;display:flex;align-items:center;padding:0 0 env(safe-area-inset-bottom);z-index:2;cursor:pointer;transition:opacity .2s}
+.navarr::before{content:'';width:26px;height:26px;border-radius:50%;background:#114b83 no-repeat center/14px 14px;box-shadow:0 1px 4px rgba(17,75,131,.35)}
+.navarr.l{justify-content:flex-start;padding-left:4px}.navarr.r{justify-content:flex-end;padding-right:4px}
+.navarr.l::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4 7 12l8 8' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.navarr.r::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4l8 8-8 8' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.navarr.l{left:0;background:linear-gradient(90deg,#fbfdff 60%,rgba(251,253,255,0))}
+.navarr.r{right:0;background:linear-gradient(270deg,#fbfdff 60%,rgba(251,253,255,0))}
+.navarr[hidden]{display:flex;opacity:0;pointer-events:none}
+#navs button{border:0;flex:0 0 auto;min-width:74px;font-size:14px;padding:9px 10px;line-height:1.15;white-space:nowrap;scroll-snap-align:center}
 .note{background:#edf5fb;padding:12px;border-radius:8px;margin:8px 0 14px}
 .warn{background:#fff7e0;border:1px solid #f0d58a}
 .toggle{display:flex;gap:6px;margin:6px 0 4px}
@@ -107,8 +117,6 @@ dialog h3{margin-top:0}
 .status{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#557184;padding:6px 18px;background:#f6f9fb;border-bottom:1px solid #e3ebf1}
 .status.off{background:#fdecea;color:#9a2a1c}
 footer{padding:18px;text-align:center;font-size:13px;color:#557184;border-top:1px solid #e3ebf1}
-nav.t7 button{font-size:clamp(9.5px,2.55vw,12px);overflow-wrap:normal;letter-spacing:-.01em}
-nav.t8 button{font-size:clamp(8.6px,2.3vw,12px);padding-left:1px;padding-right:1px}
 #mapwrap iframe{display:block;width:100%;border:0;background:#e5e7eb}
 body.mapmode footer,body.mapmode #status,body.mapmode #panel{display:none}
 body.mapmode main{padding-bottom:0}
@@ -149,7 +157,7 @@ footer a,footer button{color:#124f83;background:none;border:0;padding:4px 6px;mi
     <div id="spfoot"></div>
     <a href="soukromi.html">Ochrana údajů</a>
   </footer>
-  <nav id="nav"></nav>
+  <nav id="nav"><button class="navarr l" type="button" aria-label="Posunout záložky doleva" hidden></button><div id="navs"></div><button class="navarr r" type="button" aria-label="Posunout záložky doprava" hidden></button></nav>
 </main>
 <dialog id="dlg"><article></article><form method="dialog"><button>Zavřít</button></form></dialog>
 
@@ -423,6 +431,21 @@ function pageSponzori() {
 const PAGES = { mapa: () => '', sponzori: pageSponzori, prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
 
 // ---------- vykreslení a obnova ----------
+// Dolní lišta se posouvá do stran; šipky ukazují, že vlevo/vpravo jsou další záložky.
+function navArrows() {
+  const n = $('navs'), max = n.scrollWidth - n.clientWidth - 2;
+  document.querySelector('.navarr.l').hidden = n.scrollLeft <= 2;
+  document.querySelector('.navarr.r').hidden = n.scrollLeft >= max;
+}
+function centerTab() {
+  const n = $('navs'), b = n.querySelector('button.on');
+  if (b) n.scrollTo({ left: b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2, behavior: 'instant' });
+}
+$('navs').addEventListener('scroll', navArrows, { passive: true });
+window.addEventListener('resize', navArrows);
+document.querySelector('.navarr.l').onclick = () => { const n = $('navs'); n.scrollBy({ left: -n.clientWidth * 0.7 }); };
+document.querySelector('.navarr.r').onclick = () => { const n = $('navs'); n.scrollBy({ left: n.clientWidth * 0.7 }); };
+
 // Mapa hokejových klubů (hokej-mapa/) uvnitř webu – iframe se vytvoří jednou a při obnově dat se nepřekresluje.
 function sizeMap() {
   const w = $('mapwrap'), f = w.querySelector('iframe');
@@ -444,9 +467,10 @@ function render() {
   if (!PAGES[page]) page = 'prehled';
   const tabs = (M.sponsors || []).length ? [...TABS, ['sponzori', 'Sponzoři']] : TABS;
   if (page === 'sponzori' && tabs === TABS) page = 'prehled';
-  $('nav').style.setProperty('--tabs', tabs.length); $('nav').classList.toggle('t7', tabs.length > 6); $('nav').classList.toggle('t8', tabs.length > 7);
   showMap(page === 'mapa');
-  $('nav').innerHTML = tabs.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
+  const navs = $('navs'), keep = navs.scrollLeft, html = tabs.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
+  if (navs.innerHTML !== html) { const prev = navs.dataset.page; navs.innerHTML = html; navs.scrollLeft = keep; if (prev !== page) centerTab(); navs.dataset.page = page; }
+  navArrows();
   $('spfoot').innerHTML = (M.sponsors || []).length && page !== 'sponzori'
     ? `<div class="spstrip">${M.sponsors.map((x) => `<button data-page="sponzori" title="${esc(x.name)}" style="padding:0;border:0;background:none"><img src="${esc(api + x.logo)}" alt="${esc(x.name)}" loading="lazy"></button>`).join('')}</div>` : '';
   const openDetails = [...document.querySelectorAll('details[open] summary')].map((s) => s.textContent);
