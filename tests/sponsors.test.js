@@ -21,6 +21,8 @@ test('Sponzoři: přidání, úprava, pořadí, verze pro obrazovku, odebrání'
   assert.equal(seeded.length, 10);
   assert.equal(seeded[0].name, 'Město Vlašim');
   assert.ok(seeded.every((x) => x.led && /k=stadion/.test(x.stadiumLogo)));
+  assert.equal(seeded.filter((x) => x.url).length, 9);
+  assert.equal(seeded[0].url, 'https://www.mesto-vlasim.cz/');
   await q('DELETE FROM sponsor');
   assert.deepEqual((await model(q)).sponsors, []);
   const a = await addSponsor(q, png, 'Firma A', 'www.firma-a.cz', 'admin:t');
