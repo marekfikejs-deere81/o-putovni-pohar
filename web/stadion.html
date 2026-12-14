@@ -9,7 +9,7 @@ header,footer,main{min-height:0}header{display:flex;align-items:center;justify-c
 footer{background:#000;border-top:.45cqh solid #62caff;padding:1cqh 3cqw;display:flex;flex-direction:column;justify-content:center;font-size:min(3.5cqh,2.6cqw);font-weight:700;line-height:1.19}footer strong,.kicker{color:#80dcff}footer strong{font-size:.85em;letter-spacing:.04em}.next{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}.next div{min-width:0}footer b{color:#95d8ff}.signal{color:#ffce6c;font-size:.75em}
 .center{height:100%;display:grid;align-content:center;text-align:center;gap:2cqh}.center h1{font-size:min(9cqh,7cqw);margin:0}.center p{font-size:min(5cqh,4cqw);margin:0}
 .sheet{height:100%;display:flex;flex-direction:column}.sheet h1{margin:0 0 1cqh;font-size:min(4.6cqh,3.5cqw)}table{flex:1;width:100%;border-collapse:collapse;table-layout:fixed;font-weight:700;font-size:min(3.25cqh,2.6cqw)}th,td{padding:.18cqh .42cqw;text-align:center;border-bottom:2px solid #5d7183}th{background:#000}th:first-child{text-align:left}.matrix th:first-child{width:24%}.matrix th img{height:4.3cqh;width:4.3cqh;object-fit:contain;background:white}.matrix th span{font-size:.76em}.matrix td{background:#000}.matrix td.self{background:#262626;color:#a8c4d6}.period{display:block;line-height:1.04}.period+.period{border-top:2px solid #4d6476}.period small{color:#a8dfff;font-size:.75em}.ranking th:nth-child(2){width:42%;text-align:left}.ranking td:nth-child(2){text-align:left}.ranking th:first-child{width:9%;text-align:center}
-#full{position:fixed;right:1cqw;bottom:1cqh;font:600 14px system-ui;padding:8px;color:white;background:#23405a;border:1px solid #7796ab;border-radius:5px}body.quiet #full,:fullscreen #full{opacity:0;pointer-events:none}#full:focus-visible{opacity:1!important}
+#full{position:fixed;right:1cqw;bottom:1cqh;font:600 14px system-ui;padding:8px;color:white;background:#23405a;border:1px solid #7796ab;border-radius:5px}body.quiet{cursor:none}body.quiet #full,:fullscreen #full{opacity:0;pointer-events:none}#full:focus-visible{opacity:1!important}
 .rink h2{text-transform:uppercase;font-weight:900;line-height:1.05}.rink h2 small{text-transform:none;margin-top:.45cqh}.rink+.rink h2,.next div:nth-child(2) b{color:#ffcf62}.kicker{font-size:min(3.5cqh,2.8cqw)}footer strong{color:#ffcf62;font-weight:850;text-transform:uppercase}footer{border-top-color:#ffcf62}.ranking th,.matrix thead th{color:white}header time::before{content:"Čas ";font-size:.7em;color:white;font-weight:800}
 .mark{display:inline-flex;align-items:center;justify-content:center;gap:.25em;vertical-align:middle}.mark img,.matrix th .mark img{width:8cqh;height:7.3cqh;object-fit:contain;background:transparent}.next .mark img{height:9cqh;width:10cqh}.matrix th:first-child,.ranking th:nth-child(2){width:18%}.sheet th:first-child,.ranking td:nth-child(2),.ranking th:nth-child(2){text-align:center}.matrix th .mark{font-size:1em}
 body.match{grid-template-rows:6cqh minmax(0,1fr) 21cqh}
@@ -58,7 +58,7 @@ function rotation() {
   const pages = sponsorPages(data?.sponsors || []).length;
   // sponzoři: každá stránka log dostane nastavenou délku snímku
   const list = ROT.flatMap((k) => { const s = Number.isInteger(sl[k]) ? sl[k] : 10; return k !== 'sponsors' ? [[k, s]] : Array.from({ length: pages }, (_, p) => ['sponsors:' + p, s]); }).filter(([, s]) => s > 0);
-  return list.length ? list : ROT.map((k) => [k, 10]);
+  return list.length ? list : [['qr', 10]];   // vše vypnuto → aspoň QR kód portálu
 }
 /** Snímek se všemi logy sponzorů (verze pro LED obrazovku). placeholders = počet ukázkových polí pro test bez sponzorů. */
 /** Rozdělení log na stránky: do 6 log jedna stránka, víc → stránky po max. 5 (rovnoměrně), ať jsou loga velká. */
@@ -99,7 +99,7 @@ function timer(now) {
   // ?rotace=1 – zkouška obrazovky se skutečnými daty: střídá zápasy a úpravu ledu (křížové tabulky a pořadí) dokola.
   if (new URLSearchParams(location.search).has('rotace')) {
     const games = data.blocks.filter((e) => e.games.length), ice = data.blocks.find((e) => !e.games.length && !e.last);
-    const plan = [[games[0], 12], [games[Math.floor(games.length / 2)], 12], [ice, Math.min(rotation().reduce((t, [, s]) => t + s, 0), (ice.to - ice.from) * 60)], [games.at(-2) || games.at(-1), 12], [games.at(-1), 12]].filter((x) => x[0]);
+    const plan = [[games[0], 12], [games[Math.floor(games.length / 2)], 12], [ice, ice ? Math.min(rotation().reduce((t, [, s]) => t + s, 0), (ice.to - ice.from) * 60) : 0], [games.at(-2) || games.at(-1), 12], [games.at(-1), 12]].filter((x) => x[0]);
     const total = plan.reduce((t, x) => t + x[1], 0);
     let t = Math.floor((Date.now() - start) / 1000) % total;
     for (const [b, len] of plan) { if (t < len) return { day: DAY, sec: b.from * 60 + t }; t -= len; }
@@ -332,7 +332,7 @@ function tick() {
   if (!data) return;
   if (TEST) return testTick();
   const { day, sec } = timer(Date.now() + offset), blocks = data.blocks, minute = sec / 60;
-  const i = day === DAY ? blocks.findIndex((b) => b.from <= minute && minute < b.to) : -1, b = blocks[i], after = day > DAY || (day === DAY && minute >= blocks.at(-1).to);
+  const i = day === DAY ? blocks.findIndex((b) => b.from <= minute && minute < b.to) : -1, b = blocks[i], after = day > DAY || (day === DAY && blocks.length > 0 && minute >= blocks.at(-1).to);
   // Úprava ledu a polední přestávka: QR kód portálu → křížová A → křížová B → pořadí A → pořadí B, délky z Adminu (z uplynulého času bloku – refresh naváže).
   // Před začátkem turnaje (např. obrazovka zapnutá v 7:00) svítí trvale QR kód.
   let slide = -1, qr = false, spons = false;
@@ -366,9 +366,14 @@ async function refresh() {
     const r = await fetch(api + '/api/public', { cache: 'no-store', headers: etag ? { 'If-None-Match': etag } : {}, signal: AbortSignal.timeout(10000) });
     if (r.status !== 304 && !r.ok) throw Error();
     const server = Number(r.headers.get('X-Server-Time')); if (server) offset = server - Date.now();
-    if (r.status !== 304) { data = toArena(await r.json()); etag = r.headers.get('etag'); version++; try { localStorage.setItem('stadion-last-v3', JSON.stringify(data)); } catch {} }
+    if (r.status !== 304) { data = toArena(await r.json()); preload(data); etag = r.headers.get('etag'); version++; try { localStorage.setItem('stadion-last-v3', JSON.stringify(data)); } catch {} }
     el('signal').textContent = ''; tick();
   } catch { el('signal').textContent = data ? 'Offline · poslední načtené údaje' : 'Čeká se na připojení'; } finally { loading = false; }
+}
+const preloaded = new Set();
+function preload(d) {
+  const urls = [...Object.values(d.clubs || {}).map((c) => c.img), ...(d.sponsors || []).map((x) => api + x.stadiumLogo)].filter(Boolean);
+  for (const u of urls) if (!preloaded.has(u)) { preloaded.add(u); const im = new Image(); im.decoding = 'async'; im.src = u; }
 }
 function controls() { document.body.classList.remove('quiet'); clearTimeout(hideTimer); hideTimer = setTimeout(() => document.body.classList.add('quiet'), 4500); }
 // Vložené do stadion-led.html (pevná plocha 960×576): vlastní tlačítko skryté, klik přepne celou obrazovku rodiče, kurzor skrytý.
