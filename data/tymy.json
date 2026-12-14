@@ -57,17 +57,17 @@
   },
   {
     "id": 9,
-    "code": "???",
-    "name": "Tým bude upřesněn",
+    "code": "ROK",
+    "name": "HC Rokycany",
     "lines": [
-      "Tým bude",
-      "upřesněn"
+      "HC",
+      "Rokycany"
     ],
     "group": "A",
     "slot": 5,
-    "color": "#6b7280",
-    "web": "loga/web/TBD.png",
-    "stadium": "loga/stadion/TBD.png",
+    "color": "#e30613",
+    "web": "loga/web/ROK.png",
+    "stadium": "loga/stadion/ROK.png",
     "orderKey": "LIT"
   },
   {
