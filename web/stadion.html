@@ -378,7 +378,13 @@ function preload(d) {
 function controls() { document.body.classList.remove('quiet'); clearTimeout(hideTimer); hideTimer = setTimeout(() => document.body.classList.add('quiet'), 4500); }
 // Vložené do stadion-led.html (pevná plocha 960×576): vlastní tlačítko skryté, klik přepne celou obrazovku rodiče, kurzor skrytý.
 if (window !== top) { el('full').style.display = 'none'; document.body.style.cursor = 'none'; document.addEventListener('click', () => parent.postMessage('stadion-led-full', location.origin)); }
-el('full').onclick = async () => { try { await document.documentElement.requestFullscreen(); } catch { el('full').textContent = 'Použij F11'; } }; document.onpointermove = controls; document.onpointerdown = controls; controls();
+el('full').onclick = async (e) => { e.stopPropagation(); try { await document.documentElement.requestFullscreen(); } catch { el('full').textContent = 'Použij F11'; } };
+// Kliknutí kamkoli = celá obrazovka (stačí jedno kliknutí po otevření odkazu).
+if (window === top) document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
+// Notebook u obrazovky nesmí usnout ani zhasnout displej, dokud stránka běží (Wake Lock; po návratu na kartu se obnoví).
+let wake = null;
+async function keepAwake() { try { if (!wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener('release', () => { wake = null; }); } } catch { wake = null; } }
+if (window === top) { keepAwake(); document.addEventListener('visibilitychange', keepAwake); document.addEventListener('click', keepAwake); setInterval(keepAwake, 60000); } document.onpointermove = controls; document.onpointerdown = controls; controls();
 try { data = JSON.parse(localStorage.getItem('stadion-last-v3')); if (data) tick(); } catch { data = null; }
 try { const c = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()); api = c.apiBase || ''; } catch {}
 new Image().src = 'stadion-qr.png';

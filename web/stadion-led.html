@@ -40,7 +40,10 @@ let t; const wake = () => { document.body.classList.remove('quiet'); clearTimeou
 document.addEventListener('pointermove', wake); wake();
 const full = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); };
 document.addEventListener('click', full);
-addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'stadion-led-full') full(); });
+let wl = null;   // notebook nesmí usnout ani zhasnout displej
+async function keepAwake() { try { if (!wl && document.visibilityState === 'visible') { wl = await navigator.wakeLock?.request('screen'); wl?.addEventListener('release', () => { wl = null; }); } } catch { wl = null; } }
+keepAwake(); document.addEventListener('visibilitychange', keepAwake); document.addEventListener('click', keepAwake); setInterval(keepAwake, 60000);
+addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'stadion-led-full') { full(); keepAwake(); } });
 </script>
 </body>
 </html>
