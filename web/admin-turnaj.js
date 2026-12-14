@@ -305,13 +305,17 @@ export async function renderPropozice(app, ctx, head) {
     <p class="muted">Nahrané PDF se zobrazí na webu v záložce Propozice jako tlačítko ke stažení. Nové nahrání nahradí předchozí soubor. Maximálně 8 MB.</p>
     ${f ? `<p><span class="pill ok">nahráno</span> <b>${esc(f.name)}</b> · ${kb(f.size)} · verze ${f.version}<br>
       <a href="${ctx.api()}/api/propozice.pdf?v=${f.version}" target="_blank" rel="noopener">Otevřít PDF</a></p>` : '<p><span class="pill no">zatím nenahráno</span></p>'}
-    <form id="pf"><label for="pdf">${f ? 'Nahrát novou verzi' : 'Vybrat PDF'}</label><input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" required>
+    <form id="pf"><div style="font-weight:600;margin:10px 0 6px">${f ? 'Nahrát novou verzi' : 'Vybrat PDF'}</div>
+      <input id="pdf" name="pdf" type="file" accept=".pdf,application/pdf" class="fileinp">
+      <label for="pdf" class="btn secondary block filebtn">Vybrat PDF ze Souborů</label>
+      <div class="muted" id="pdfname" style="margin:6px 0 10px">není vybrán žádný soubor</div>
       <button class="btn block" type="submit">Nahrát PDF</button></form>
     ${f ? '<button class="btn secondary" id="pdel" style="margin-top:10px">Odebrat PDF z webu</button>' : ''}</section>`;
+  document.getElementById('pdf').onchange = (e) => { const fl = e.target.files[0]; document.getElementById('pdfname').textContent = fl ? `${fl.name} · ${kb(fl.size)}` : 'není vybrán žádný soubor'; };
   document.getElementById('pf').onsubmit = async (e) => {
     e.preventDefault();
     const file = document.getElementById('pdf').files[0];
-    if (!file) return;
+    if (!file) { ctx.flash('err', 'Nejdřív vyber PDF soubor.'); return renderPropozice(app, ctx, head); }
     if (file.size > 8 * 1024 * 1024) { ctx.flash('err', 'PDF je větší než 8 MB.'); return renderPropozice(app, ctx, head); }
     e.target.querySelector('button').disabled = true;
     try { await ctx.call('PUT', '/api/admin/propozice-pdf', file); ctx.flash('ok', 'PDF propozic nahráno.'); }
@@ -513,7 +517,8 @@ export async function renderSponsors(app, ctx, head) {
       <label>Název sponzora</label><input name="name" required maxlength="120" value="${esc(sp?.name || '')}">
       <label>Web (nepovinné)</label><input name="url" inputmode="url" placeholder="www.firma.cz" value="${esc(sp?.url || '')}">
       <label>${sp ? 'Nové logo (nepovinné)' : 'Logo'} – PNG, JPG nebo WebP, ideálně PNG s průhledným pozadím, max. 3 MB</label>
-      <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" ${sp ? '' : 'required'}>
+      <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="fileinp" id="logo-${sp ? sp.id : 'new'}">
+      <label for="logo-${sp ? sp.id : 'new'}" class="btn secondary block filebtn">Vybrat obrázek loga</label>
       <div class="muted" style="margin-top:8px"><b>Verze pro stadionovou LED obrazovku</b> – bílá na obrazovce oslňuje, proto se z loga automaticky odstraní bílé pozadí, ztlumí bílá a zesvětlí tmavé barvy. Výsledek vidíš v náhledu „Obrazovka“.</div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="bg" checked style="width:auto"> Odstranit bílé pozadí</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="dim" checked style="width:auto"> Ztlumit bílou a světlé barvy</label>
@@ -555,6 +560,7 @@ export async function renderSponsors(app, ctx, head) {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
       try {
         const file = f.elements.logo.files[0];
+        if (!sp && !file) throw new Error('Vyber obrázek loga.');
         if (file && file.size > 3 * 1024 * 1024) throw new Error('Logo je větší než 3 MB.');
         let id = sp?.id;
         const enc = (v) => encodeURIComponent(v.trim());
