@@ -92,6 +92,42 @@ def led(a):
     return o.clip(0, 255).astype(np.uint8)
 
 
+def led_special(key, a, t):
+    """Ruční úpravy LED verzí podle zadání (14. 12.)."""
+    if key == 'mesto':                         # modrý podklad i čistě bílé linky beze změny
+        return trim(a, 0)
+    if key == 'bauer':                         # čistě bílé logo na černém podkladu
+        rgb = t[:, :, :3].astype(np.float32) * (t[:, :, 3:] / 255.0)
+        L = rgb.max(axis=2)
+        v = np.clip((L - 25) * 255 / (190 - 25), 0, 255)
+        o = np.zeros_like(t); o[:, :, :3] = v[..., None]; o[:, :, 3] = 255
+        return o
+    if key == 'domecek':                       # čtverec s bílým domečkem, bílý text, díry v písmenech černé
+        rgb = a[:, :, :3].astype(np.float32)
+        sat = rgb.max(axis=2) - rgb.min(axis=2)
+        ys, xs = np.where(sat > 80)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        L = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+        o = np.zeros_like(a)
+        o[:, :, :3] = 255
+        o[:, :, 3] = np.clip((235 - L) * 255 / (235 - 110), 0, 255)   # text: tmavé → bílé, světlé → průhledné
+        sq = a[y0:y1, x0:x1].copy(); sq[:, :, 3] = 255
+        o[y0:y1, x0:x1] = sq                                           # čtverec: oranžová + bílý domeček
+        o[y0:y1 + 2, :, 3] = np.where(np.arange(a.shape[1])[None, :].repeat(min(y1 + 2, a.shape[0]) - y0, 0) < x0, 0, o[y0:y1 + 2, :, 3])
+        o[y1:y1 + 2, :, 3] = 0
+        return trim(o)
+    o = led(t)
+    if key == 'sellier':                       # vnitřní (dříve bílé) plochy → černé
+        f = o.astype(np.float32); rgb = f[:, :, :3]
+        sat = rgb.max(axis=2) - rgb.min(axis=2)
+        L = rgb.mean(axis=2)
+        w = np.where(sat < 45, np.clip((L - 60) / 80, 0, 1), 0)[..., None]
+        f[:, :, :3] = rgb * (1 - w)
+        f[:, :, 3] = np.where(w[:, :, 0] > 0, 255, f[:, :, 3])
+        o = f.clip(0, 255).astype(np.uint8)
+    return o
+
+
 report = []
 for key, fn, name, mode in LOGOS:
     a = load(os.path.join(SRC, fn))
@@ -109,7 +145,7 @@ for key, fn, name, mode in LOGOS:
     web = fit(web, 900, 450)
     web.save(f'{OUT}/web/{key}.png')
     # LED
-    ledimg = fit(Image.fromarray(led(t)), 900, 450)
+    ledimg = fit(Image.fromarray(led_special(key, a, t)), 900, 450)
     ledimg.save(f'{OUT}/led/{key}.png')
     report.append((key, name, web.size, ledimg.size, os.path.getsize(f'{OUT}/web/{key}.png') // 1024, os.path.getsize(f'{OUT}/led/{key}.png') // 1024, a.shape[1], a.shape[0]))
 for r in report:
