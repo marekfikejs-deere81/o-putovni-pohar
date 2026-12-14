@@ -1,41 +1,44 @@
 <!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stadion · O putovní pohár</title><meta name="robots" content="noindex"><link rel="icon" href="loga/web/VLA.png">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}body{display:grid;grid-template-rows:10% 1fr 20%;overflow:hidden}
-header,footer,main{min-height:0}header{display:flex;align-items:center;justify-content:space-between;padding:0 3vw;background:#000;border-bottom:.35vh solid #63c7ff;font-size:min(3.2vh,2.5vw);font-weight:750}header time{color:#6bff91;font-size:1.4em;font-weight:850}main{padding:1.3vh 2vw}
-.duel{display:grid;height:100%;grid-template-columns:1fr 1fr;gap:2vw}.rink{position:relative;min-width:0;display:grid;grid-template-rows:1fr auto 1fr;align-items:center;text-align:center;padding:0 1vw}.rink+.rink{border-left:.2vw solid #888}.side{display:grid;justify-items:center;align-content:center;gap:.5vh;font-size:min(5vh,3.35vw);font-weight:850;line-height:1.05}.side img{object-fit:contain;width:17vw;height:15vh;display:block}.score{font-size:5.4vh;line-height:1;font-weight:800}.result,.place{position:absolute;top:0;font-size:min(3vh,2vw);font-weight:750}.result{right:0}.place{left:1vw;color:#ffcf62}.idle{grid-row:2;font-size:5vh}.next{text-align:center}
-footer{background:#000;border-top:.45vh solid #62caff;padding:1vh 3vw;display:flex;flex-direction:column;justify-content:center;font-size:min(3.5vh,2.6vw);font-weight:700;line-height:1.19}footer strong,.kicker{color:#80dcff}footer strong{font-size:.85em;letter-spacing:.04em}.next{display:grid;grid-template-columns:1fr 1fr;gap:3vw}.next div{min-width:0}footer b{color:#95d8ff}.signal{color:#ffce6c;font-size:.75em}
-.center{height:100%;display:grid;align-content:center;text-align:center;gap:2vh}.center h1{font-size:min(9vh,7vw);margin:0}.center p{font-size:min(5vh,4vw);margin:0}
-.sheet{height:100%;display:flex;flex-direction:column}.sheet h1{margin:0 0 1vh;font-size:min(4.6vh,3.5vw)}table{flex:1;width:100%;border-collapse:collapse;table-layout:fixed;font-weight:700;font-size:min(3.25vh,2.6vw)}th,td{padding:.18vh .42vw;text-align:center;border-bottom:1px solid #526271}th{background:#000}th:first-child{text-align:left}.matrix th:first-child{width:24%}.matrix th img{height:4.3vh;width:4.3vh;object-fit:contain;background:white}.matrix th span{font-size:.76em}.matrix td{background:#000}.matrix td.self{background:#181818;color:#8fadc0}.period{display:block;line-height:1.04}.period+.period{border-top:1px solid #405463}.period small{color:#a8dfff;font-size:.75em}.ranking th:nth-child(2){width:42%;text-align:left}.ranking td:nth-child(2){text-align:left}.ranking th:first-child{width:9%;text-align:center}
-#full{position:fixed;right:1vw;bottom:1vh;font:600 14px system-ui;padding:8px;color:white;background:#23405a;border:1px solid #7796ab;border-radius:5px}body.quiet #full,:fullscreen #full{opacity:0;pointer-events:none}#full:focus-visible{opacity:1!important}
-.rink h2{text-transform:uppercase;font-weight:900;line-height:1.05}.rink h2 small{text-transform:none;margin-top:.45vh}.rink+.rink h2,.next div:nth-child(2) b{color:#ffcf62}.kicker{font-size:min(3.5vh,2.8vw)}footer strong{color:#ffcf62;font-weight:850;text-transform:uppercase}footer{border-top-color:#ffcf62}.ranking th,.matrix thead th{color:white}header time::before{content:"Čas ";font-size:.65em;color:white}
-.mark{display:inline-flex;align-items:center;justify-content:center;gap:.25em;vertical-align:middle}.mark img,.matrix th .mark img{width:8vh;height:7.3vh;object-fit:contain;background:transparent}.next .mark img{height:9vh;width:10vh}.matrix th:first-child,.ranking th:nth-child(2){width:18%}.sheet th:first-child,.ranking td:nth-child(2),.ranking th:nth-child(2){text-align:center}.matrix th .mark{font-size:1em}
-body.match{grid-template-rows:6vh minmax(0,1fr) 21vh}
+*{box-sizing:border-box}html,body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+/* Virtuální plátno LED obrazovky 960×576 (5:3): vždy celé a nedeformované, na jiném poměru stran černé okraje. Všechny rozměry v cqw/cqh = % plátna. */
+html{height:100%;overflow:hidden;display:grid;place-items:center}
+body{width:min(100vw,calc(100vh * 5 / 3));height:min(100vh,calc(100vw * 3 / 5));container-type:size;position:relative;display:grid;grid-template-rows:10% 1fr 20%;overflow:hidden}
+header,footer,main{min-height:0}header{display:flex;align-items:center;justify-content:space-between;padding:0 3cqw;background:#000;border-bottom:.35cqh solid #63c7ff;font-size:min(3.2cqh,2.5cqw);font-weight:750}header time{color:#6bff91;font-size:1.4em;font-weight:850}main{padding:1.3cqh 2cqw}
+.duel{display:grid;height:100%;grid-template-columns:1fr 1fr;gap:2cqw}.rink{position:relative;min-width:0;display:grid;grid-template-rows:1fr auto 1fr;align-items:center;text-align:center;padding:0 1cqw}.rink+.rink{border-left:max(2px,.25cqw) solid #888}.side{display:grid;justify-items:center;align-content:center;gap:.5cqh;font-size:min(5cqh,3.35cqw);font-weight:850;line-height:1.05}.side img{object-fit:contain;width:17cqw;height:15cqh;display:block}.score{font-size:5.4cqh;line-height:1;font-weight:800}.result,.place{position:absolute;top:0;font-size:min(4.6cqh,3cqw);font-weight:850;line-height:1}.result{color:#6bff91}.result{right:0}.place{left:1cqw;color:#ffcf62}.idle{grid-row:2;font-size:5cqh}.next{text-align:center}
+footer{background:#000;border-top:.45cqh solid #62caff;padding:1cqh 3cqw;display:flex;flex-direction:column;justify-content:center;font-size:min(3.5cqh,2.6cqw);font-weight:700;line-height:1.19}footer strong,.kicker{color:#80dcff}footer strong{font-size:.85em;letter-spacing:.04em}.next{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}.next div{min-width:0}footer b{color:#95d8ff}.signal{color:#ffce6c;font-size:.75em}
+.center{height:100%;display:grid;align-content:center;text-align:center;gap:2cqh}.center h1{font-size:min(9cqh,7cqw);margin:0}.center p{font-size:min(5cqh,4cqw);margin:0}
+.sheet{height:100%;display:flex;flex-direction:column}.sheet h1{margin:0 0 1cqh;font-size:min(4.6cqh,3.5cqw)}table{flex:1;width:100%;border-collapse:collapse;table-layout:fixed;font-weight:700;font-size:min(3.25cqh,2.6cqw)}th,td{padding:.18cqh .42cqw;text-align:center;border-bottom:2px solid #5d7183}th{background:#000}th:first-child{text-align:left}.matrix th:first-child{width:24%}.matrix th img{height:4.3cqh;width:4.3cqh;object-fit:contain;background:white}.matrix th span{font-size:.76em}.matrix td{background:#000}.matrix td.self{background:#262626;color:#a8c4d6}.period{display:block;line-height:1.04}.period+.period{border-top:2px solid #4d6476}.period small{color:#a8dfff;font-size:.75em}.ranking th:nth-child(2){width:42%;text-align:left}.ranking td:nth-child(2){text-align:left}.ranking th:first-child{width:9%;text-align:center}
+#full{position:fixed;right:1cqw;bottom:1cqh;font:600 14px system-ui;padding:8px;color:white;background:#23405a;border:1px solid #7796ab;border-radius:5px}body.quiet #full,:fullscreen #full{opacity:0;pointer-events:none}#full:focus-visible{opacity:1!important}
+.rink h2{text-transform:uppercase;font-weight:900;line-height:1.05}.rink h2 small{text-transform:none;margin-top:.45cqh}.rink+.rink h2,.next div:nth-child(2) b{color:#ffcf62}.kicker{font-size:min(3.5cqh,2.8cqw)}footer strong{color:#ffcf62;font-weight:850;text-transform:uppercase}footer{border-top-color:#ffcf62}.ranking th,.matrix thead th{color:white}header time::before{content:"Čas ";font-size:.7em;color:white;font-weight:800}
+.mark{display:inline-flex;align-items:center;justify-content:center;gap:.25em;vertical-align:middle}.mark img,.matrix th .mark img{width:8cqh;height:7.3cqh;object-fit:contain;background:transparent}.next .mark img{height:9cqh;width:10cqh}.matrix th:first-child,.ranking th:nth-child(2){width:18%}.sheet th:first-child,.ranking td:nth-child(2),.ranking th:nth-child(2){text-align:center}.matrix th .mark{font-size:1em}
+body.match{grid-template-rows:6cqh minmax(0,1fr) 21cqh}
 .match header{position:relative;justify-content:center;border:0}
 .match #head,.match time::before{display:none}
-.match #signal{position:absolute;left:2vw}
-.match time{font-size:5vh;color:white;line-height:1}
-.match main{padding:.4vh 1vw}
+.match #signal{position:absolute;left:2cqw}
+.match time{font-size:7.5cqh;color:white;line-height:1}
+.match main{padding:.4cqh 1cqw}
 .match .duel{gap:0}
-.match .rink{grid-template-rows:auto auto auto;align-content:center;gap:.3vh}
-.match .side{gap:.2vh;font-size:min(5.3vh,3.45vw);line-height:1.04}
-.match .side img{height:23vh;width:24vw}
-.match .score{font-size:5vh}
-.match footer{padding:.5vh 1vw;line-height:1.08;text-align:center;font-size:min(5vh,3.2vw);gap:.5vh}
-.match footer strong{font-size:min(5.4vh,3.5vw)}
-.match .next{gap:1vw}
-.ready{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;text-align:center;gap:1vw}.pair{display:flex;align-items:center;justify-content:center;gap:1vw;font-size:min(4.8vh,3vw);font-weight:800}.pair .mark img{width:min(12vw,14vh);height:13vh}.start{display:grid;justify-items:center;line-height:1.05}.ready .start strong{font-size:min(3.7vh,3vw);color:#ffcf62}.start time{font-size:min(7vh,6vw);font-weight:900;color:white}.start>span{font-size:min(4.4vh,3.7vw);font-weight:800;color:white}
+.match .rink{grid-template-rows:auto auto auto;align-content:center;gap:.3cqh}
+.match .side{gap:.2cqh;font-size:min(5.3cqh,3.45cqw);line-height:1.04}
+.match .side img{height:19cqh;width:24cqw}
+.match .score{font-size:6cqh;font-weight:900}.match .score.live{font-size:11cqh;color:#6bff91;line-height:.95}.score.live i{font-style:normal;margin:0 .12em;color:white}
+.match footer{padding:.5cqh 1cqw;line-height:1.08;text-align:center;font-size:min(5cqh,3.2cqw);gap:.5cqh}
+.match footer strong{font-size:min(5.4cqh,3.5cqw)}
+.match .next{gap:1cqw}
+.ready{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;text-align:center;gap:1cqw}.pair{display:flex;align-items:center;justify-content:center;gap:1cqw;font-size:min(4.8cqh,3cqw);font-weight:800}.pair .mark img{width:min(12cqw,14cqh);height:13cqh}.start{display:grid;justify-items:center;line-height:1.05}.ready .start strong{font-size:min(3.7cqh,3cqw);color:#ffcf62}.start time{font-size:min(7cqh,6cqw);font-weight:900;color:white}.start>span{font-size:min(4.4cqh,3.7cqw);font-weight:800;color:white}
 .sheet td{position:relative}.digits{position:absolute;inset:2% 2.5%;display:grid;align-items:center;text-align:center}.digits{container-type:size}.digits b{line-height:1;font-weight:800;font-size:var(--rank-font,min(100cqh,var(--width)));white-space:nowrap}.matrix .scores{display:block;position:absolute;top:3%;left:3%;width:94%;height:94%;overflow:hidden}.scores text{fill:#fff;font:800 100px system-ui,sans-serif;text-anchor:middle}
 
 
-.legend,.cross .sheet h1{display:none}.cross .legend{display:flex;align-items:center;gap:.55vw;font-size:min(3.1vh,2.2vw)}.legend i{width:1em;height:1em;border-radius:.14em;margin-left:.6vw}.win{background:#14853c}.loss{background:#b22424}.draw{background:#494949}.cross #head{font-size:min(5.4vh,3.4vw)}.cross header{padding:0 2.4vw}.cross header time{font-size:min(6vh,4vw)}.cross main{padding:.4vh 2vw 3vh}.cross .matrix{height:100%;border-collapse:separate;border-spacing:.65vw .8vh}.cross .matrix th,.cross .matrix td{border:0;padding:0}.cross .matrix th:first-child{width:13%;text-align:left}.cross .matrix th{font-size:min(5.1vh,3.4vw)}.cross .matrix th .teamcode{font-size:inherit}.matrix .teamcode::before{content:"";display:inline-block;width:.28em;height:.92em;margin-right:.24em;background:var(--team);vertical-align:-.04em;border-radius:.06em}.matrix tr:first-child{height:10%}.matrix .self{border-radius:.7vh}.tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5vw}.tile{position:relative;border-radius:.65vh;overflow:hidden;display:grid;place-items:center}.tile.empty{background:#151515;color:#aaa}.tile svg{position:absolute;inset:4%;width:92%;height:92%}.tile text{fill:white;font:800 100px system-ui,sans-serif;text-anchor:middle}.cross footer .teamcode{color:var(--team);font-weight:850}
+.legend,.cross .sheet h1{display:none}.cross .legend{display:flex;align-items:center;gap:.55cqw;font-size:min(3.7cqh,2.6cqw);font-weight:800}.legend i{width:1em;height:1em;border-radius:.14em;margin-left:.6cqw}.win{background:#14853c}.loss{background:#b22424}.draw{background:#5c5c5c}.cross #head{font-size:min(5.4cqh,3.4cqw)}.cross header{padding:0 2.4cqw}.cross header time{font-size:min(6cqh,4cqw)}.cross main{padding:.4cqh 2cqw 3cqh}.cross .matrix{height:100%;border-collapse:separate;border-spacing:.65cqw .8cqh}.cross .matrix th,.cross .matrix td{border:0;padding:0}.cross .matrix th:first-child{width:13%;text-align:left}.cross .matrix th{font-size:min(5.1cqh,3.4cqw)}.cross .matrix th .teamcode{font-size:inherit}.matrix .teamcode::before{content:"";display:inline-block;width:.28em;height:.92em;margin-right:.24em;background:var(--team);vertical-align:-.04em;border-radius:.06em}.matrix tr:first-child{height:10%}.matrix .self{border-radius:.7cqh}.tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5cqw}.tile{position:relative;border-radius:.65cqh;overflow:hidden;display:grid;place-items:center}.tile.empty{background:#262626;color:#bbb}.tile svg{position:absolute;inset:4%;width:92%;height:92%}.tile text{fill:white;font:800 100px system-ui,sans-serif;text-anchor:middle}.cross footer .teamcode{color:var(--team);font-weight:850}
 body.cross{display:block}.cross main{height:100%;width:100%;padding:0}.cross main>svg,.cross main>img{display:block;width:100%;height:100%}.cross main>img{object-fit:contain}.cross footer,.cross header{display:none}.cross header:has(#signal:not(:empty)){display:block;position:absolute;top:0;z-index:1}.cross header #head,.cross header .legend,.cross header time{display:none}
-.spons{width:100%;height:100%;display:flex;flex-direction:column;background:#000;padding:2.5vh 2.5vw;box-sizing:border-box}
-.spons h2{margin:0 0 2vh;text-align:center;color:#dbe6f3;font:800 min(6vh,4vw)/1.1 system-ui,sans-serif;letter-spacing:.04em}
-.spons h2::after{content:'';display:block;width:30%;height:.5vh;margin:1.5vh auto 0;background:#63c7ff}
+.spons{width:100%;height:100%;display:flex;flex-direction:column;background:#000;padding:2.5cqh 2.5cqw;box-sizing:border-box}
+.spons h2{margin:0 0 2cqh;text-align:center;color:#dbe6f3;font:800 min(6cqh,4cqw)/1.1 system-ui,sans-serif;letter-spacing:.04em}
+.spons h2::after{content:'';display:block;width:30%;height:.5cqh;margin:1.5cqh auto 0;background:#63c7ff}
 .spgrid{flex:1;min-height:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch}
-.spgrid div{position:relative;flex:0 0 var(--w);height:var(--h);box-sizing:border-box;padding:2vh 1.5vw;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.spgrid div{position:relative;flex:0 0 var(--w);height:var(--h);box-sizing:border-box;padding:2cqh 1.5cqw;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
 .spgrid img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain}
-.spgrid span{color:#9fb3c8;font:700 min(4vh,2.6vw) system-ui,sans-serif;text-align:center;border:.3vh dashed #2b4566;border-radius:1vh;padding:3vh 2vw}
+.spgrid span{color:#9fb3c8;font:700 min(4cqh,2.6cqw) system-ui,sans-serif;text-align:center;border:.3cqh dashed #2b4566;border-radius:1cqh;padding:3cqh 2cqw}
 </style><header><span id="head">HC Rytíři Vlašim</span><span class="legend"><i class="win"></i> výhra <i class="draw"></i> remíza <i class="loss"></i> prohra</span><span class="signal" id="signal"></span><time id="clock"></time></header><main id="screen"><div class="center">Načítání rozpisu…</div></main><footer id="next"></footer><button id="full">Celá obrazovka</button><script type="module">
 // Stadionová obrazovka 1600×960. Vzhled z prototypu; data z /api/public (stejná revize jako mobilní web).
 // Opravy proti prototypu: žádné dodatečné odstraňování bílé ze znaků (dodaná stadionová PNG jsou schválená),
@@ -137,8 +140,9 @@ function rink(e, r) {
   if (!m) return '<article class="rink"><b class="idle">Volno</b></article>';
   const side = (k) => { const img = data.clubs[m[k]]?.img; return '<div class="side">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '<span>' + esc(name(m, k)) + '</span></div>'; };
   const goals = m.periods.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
-  const result = m.periods.length ? '<span class="result">' + goals.join(':') + ' po ' + m.periods.length + '. poločase</span>' : '';
-  return '<article class="rink">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + result + side('a') + '<div class="score">×</div>' + side('b') + '</article>';
+  const result = m.periods.length ? '<span class="result">po ' + m.periods.length + '. poločase</span>' : '';
+  const score = m.periods.length ? '<div class="score live">' + goals.join('<i>:</i>') + '</div>' : '<div class="score">×</div>';
+  return '<article class="rink">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + result + side('a') + score + side('b') + '</article>';
 }
 // Ukázková data (jen ?ukazka=…, nikdy se neukládají)
 const examplePeriods = [[[2, 1], [0, 0]], [[1, 3], [2, 2]], [[4, 1], [1, 2]], [[0, 2], [3, 1]], [[2, 2], [0, 1]], [[1, 0], [2, 4]], [[3, 2], [1, 1]], [[0, 3], [4, 2]], [[2, 0], [3, 1]], [[1, 2], [0, 0]]];
@@ -157,7 +161,7 @@ function stadiumPanel(group, next, minute, standings) {
   const table = data.tables[group], ids = table.ids;
   const rect = (x, y, w, h, fill, rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" rx="${rx}"/>`;
   const label = (x, y, value, size, col = '#fff', align = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${col}" text-anchor="${align}">${esc(value)}</text>`;
-  const palette = ['#14863a', '#494949', '#af2222'];
+  const palette = ['#14863a', '#5c5c5c', '#af2222'];
   const parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" font-family="DejaVu Sans, Verdana, sans-serif" font-weight="bold" role="img" aria-label="' + (standings ? 'Pořadí' : 'Křížová') + ' tabulka skupiny ' + 'AB'[group] + '">', rect(0, 0, 1600, 960, 'black')];
   parts.push(label(40, 73, (standings ? 'Pořadí' : 'Křížová') + ' · skupina ' + 'AB'[group], standings ? 56 : 53, 'white', 'start'), label(1360, 77, 'Čas', 39, 'white', 'end'), label(1560, 76, time(Math.floor(minute)), 62, '#65fa93', 'end'), rect(0, 106, 1600, 4, '#5cb5f8'));
   if (standings) {
@@ -188,14 +192,14 @@ function stadiumPanel(group, next, minute, standings) {
       parts.push(rect(x - 63, 131, 16, 52, color(id), 3), label(x - 32, 170, code(id), 46, 'white', 'start'), rect(48, cy - 26, 16, 52, color(id), 3), label(78, cy + 15, code(id), 53, isHome(id) ? '#96d4ff' : 'white', 'start'));
       ids.forEach((opp, j) => {
         const left = 241 + j * col, top = 194 + i * row, cw = col - 21, ch = row - 8;
-        if (id === opp) { parts.push(rect(left, top, cw, ch, '#161616', 8), label(left + cw / 2, cy + 13, '×', 47, '#464646')); return; }
+        if (id === opp) { parts.push(rect(left, top, cw, ch, '#262626', 8), label(left + cw / 2, cy + 13, '×', 47, '#8a8a8a')); return; }
         const idx = table.games.findIndex((k) => { const m = data.matches[k]; return (m.a === id && m.b === opp) || (m.b === id && m.a === opp); });
         const m = data.matches[table.games[idx]];
         const periods = !m ? [] : ['krizova', 'poradi'].includes(demo) ? examplePeriods[(idx + 3 * group) % examplePeriods.length] : demo === 'cislice' ? [[55, 55], [55, 55]] : m.periods;
         for (let k = 0; k < 2; k++) {
           const h = periods[k], a = h?.[+(m?.b === id)], b = h?.[+(m?.a === id)], score = h ? a + ':' + b : '—', w = (cw - 14) / 2, x = left + 2 + k * (w + 10);
           const font = Math.min(55, ch * 0.58, w / (score.length * 0.65));
-          parts.push(rect(x, top + 5, w, ch - 10, h ? palette[1 - Math.sign(a - b)] : '#161616', 7), label(x + w / 2, cy + font * 0.34, score, font));
+          parts.push(rect(x, top + 5, w, ch - 10, h ? palette[1 - Math.sign(a - b)] : '#262626', 7), label(x + w / 2, cy + font * 0.34, score, font));
         }
       });
     });
@@ -214,7 +218,7 @@ function stadiumPanel(group, next, minute, standings) {
 }
 
 // ?test=1 – testovací rotace po 5 s s náhodnými výsledky (nikdy se neukládají, skutečná data se nemění):
-// QR kód portálu, křížová A, křížová B, pořadí A, pořadí B – každá prázdná / z poloviny / celá; pak 5× „Na ledě“ se všemi logy.
+// kalibrační obrazec 960×576, QR kód portálu, křížová A, křížová B, pořadí A, pořadí B – každá prázdná / z poloviny / celá; pak 5× „Na ledě“ se všemi logy.
 const TEST = new URLSearchParams(location.search).has('test');
 let testSeed = null;
 function testPlan() {
@@ -231,7 +235,7 @@ function testPlan() {
     pick.push(best); teamsOf(best).forEach((id) => seen.add(id));
   }
   pick.sort((x, y) => x.from - y.from);
-  const slides = [{ kind: 'qr' }];
+  const slides = [{ kind: 'calib' }, { kind: 'qr' }];
   for (const [g, standings] of [[0, false], [1, false], [0, true], [1, true]]) for (const fill of [0, 0.5, 1]) slides.push({ kind: 'panel', g, standings, fill });
   sponsorPages(data.sponsors || []).forEach((_, p) => slides.push({ kind: 'sponsors', page: p }));
   if (!(data.sponsors || []).length) slides.push({ kind: 'sponsors', page: 0 });
@@ -259,13 +263,44 @@ function withFake(fill, halves = 2, only = null) {
   });
   return { ...data, matches, tables };
 }
+/** Kalibrační obrazec pro LED 960×576 (5:3): rámeček po okraji, mřížka po 96 px, kruh (musí být kulatý), barevné pruhy a stupně šedi. */
+function calibHtml() {
+  const W = 960, H = 576, g = [];
+  for (let x = 96; x < W; x += 96) g.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`);
+  for (let y = 96; y < H; y += 96) g.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}"/>`);
+  const bars = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff'].map((c, i) => `<rect x="${120 + i * 103}" y="394" width="100" height="62" fill="${c}"/>`).join('');
+  const greys = Array.from({ length: 8 }, (_, i) => { const v = Math.round(i * 255 / 7); return `<rect x="${120 + i * 90}" y="464" width="88" height="40" fill="rgb(${v},${v},${v})"/>`; }).join('');
+  const corner = (x, y, dx, dy) => `<path d="M${x + dx * 60} ${y} H${x} V${y + dy * 60}" stroke="#ff3030" stroke-width="6" fill="none"/>`;
+  const bw = document.body.clientWidth, bh = document.body.clientHeight;
+  const vp = `plátno ${Math.round(bw * devicePixelRatio)} × ${Math.round(bh * devicePixelRatio)} bodů` + (bw !== innerWidth || bh !== innerHeight ? ` (okno ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)})` : '') + (devicePixelRatio !== 1 ? ` · zvětšení ${Math.round(devicePixelRatio * 100)} %` : '') + (window !== top ? ' · režim LED' : '');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;background:#000">
+    <g stroke="#3a3a3a" stroke-width="2">${g.join('')}</g>
+    <rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="none" stroke="#fff" stroke-width="2"/>
+    ${corner(4, 4, 1, 1)}${corner(W - 4, 4, -1, 1)}${corner(4, H - 4, 1, -1)}${corner(W - 4, H - 4, -1, -1)}
+    <circle cx="${W / 2}" cy="205" r="105" fill="none" stroke="#63c7ff" stroke-width="4"/>
+    <line x1="${W / 2 - 20}" y1="205" x2="${W / 2 + 20}" y2="205" stroke="#fff" stroke-width="2"/><line x1="${W / 2}" y1="185" x2="${W / 2}" y2="225" stroke="#fff" stroke-width="2"/>
+    <text x="${W / 2}" y="68" fill="#fff" style="font:800 48px system-ui,sans-serif" text-anchor="middle">LED 960 × 576 · 5:3</text>
+    <text x="${W / 2}" y="348" fill="#ffcf62" style="font:800 28px system-ui,sans-serif" text-anchor="middle">Kruh musí být kulatý, rámeček celý</text>
+    <text x="${W / 2}" y="378" fill="#9fb3c8" style="font:700 22px system-ui,sans-serif" text-anchor="middle">Prohlížeč: ${esc(vp)}</text>
+    ${bars}${greys}
+    <text x="${W / 2}" y="548" fill="#fff" style="font:700 22px system-ui,sans-serif" text-anchor="middle">Mřížka po 96 px · každý čtvereček = 57,6 cm</text>
+  </svg>`;
+}
+const CALIB = new URLSearchParams(location.search).has('kalibrace');
+function calibTick() {
+  if (lastKey === 'calib:' + innerWidth + 'x' + innerHeight) return; lastKey = 'calib:' + innerWidth + 'x' + innerHeight;
+  document.body.classList.remove('match'); document.body.classList.add('cross');
+  el('screen').innerHTML = calibHtml(); el('next').innerHTML = '';
+}
 function testTick() {
   const T = testPlan(), step = Math.floor((Date.now() - start) / 5000) % T.slides.length, sl = T.slides[step];
   const key = ['test', version, step].join(':'); if (key === lastKey) return; lastKey = key;
   const real = data;
   const ice = real.blocks.find((e) => !e.games.length && !e.last) || real.blocks[0];
   let html, header, next, minute, cross = false, match = false;
-  if (sl.kind === 'sponsors') {
+  if (sl.kind === 'calib') {
+    html = calibHtml(); cross = true; minute = ice.from; header = 'Kalibrace';
+  } else if (sl.kind === 'sponsors') {
     html = sponsorsHtml(real.sponsors || [], 6, sl.page || 0); cross = true; minute = ice.from; header = 'Sponzoři';
   } else if (sl.kind === 'qr') {
     html = '<img src="stadion-qr.png" alt="QR kód www.vlasimskypohar.cz">'; cross = true; minute = ice.from; header = 'QR kód';
@@ -287,12 +322,13 @@ function testTick() {
   el('next').innerHTML = upcoming(next, minute, DAY, cross);
   data = real;
   let badge = el('testbadge');
-  if (!badge) { badge = document.createElement('div'); badge.id = 'testbadge'; badge.style.cssText = 'position:fixed;right:.6vw;bottom:.6vh;z-index:9;font:700 min(2.2vh,1.4vw) system-ui,sans-serif;color:#fff;background:rgba(200,16,46,.85);padding:.3vh .6vw;border-radius:.5vh'; document.body.appendChild(badge); }
-  const what = sl.kind === 'qr' ? 'QR kód – portál' : sl.kind === 'sponsors' ? ((real.sponsors || []).length ? 'Sponzoři' : 'Sponzoři (ukázka – zatím bez log)') : sl.kind === 'panel' ? `${sl.standings ? 'Průběžné výsledky' : 'Křížová'} ${'AB'[sl.g]} · ${['prázdná', 'z poloviny', 'plná'][[0, 0.5, 1].indexOf(sl.fill)]}` : `Na ledě ${T.slides.slice(0, step + 1).filter((x) => x.kind === 'match').length}/5`;
+  if (!badge) { badge = document.createElement('div'); badge.id = 'testbadge'; badge.style.cssText = 'position:fixed;right:.6cqw;bottom:.6cqh;z-index:9;font:700 min(2.2cqh,1.4cqw) system-ui,sans-serif;color:#fff;background:rgba(200,16,46,.85);padding:.3cqh .6cqw;border-radius:.5cqh'; document.body.appendChild(badge); }
+  const what = sl.kind === 'calib' ? 'Kalibrace LED 960×576' : sl.kind === 'qr' ? 'QR kód – portál' : sl.kind === 'sponsors' ? ((real.sponsors || []).length ? 'Sponzoři' : 'Sponzoři (ukázka – zatím bez log)') : sl.kind === 'panel' ? `${sl.standings ? 'Průběžné výsledky' : 'Křížová'} ${'AB'[sl.g]} · ${['prázdná', 'z poloviny', 'plná'][[0, 0.5, 1].indexOf(sl.fill)]}` : `Na ledě ${T.slides.slice(0, step + 1).filter((x) => x.kind === 'match').length}/5`;
   badge.textContent = `TEST ${step + 1}/${T.slides.length} · ${what}`;
 }
 
 function tick() {
+  if (CALIB) return calibTick();
   if (!data) return;
   if (TEST) return testTick();
   const { day, sec } = timer(Date.now() + offset), blocks = data.blocks, minute = sec / 60;
@@ -335,6 +371,8 @@ async function refresh() {
   } catch { el('signal').textContent = data ? 'Offline · poslední načtené údaje' : 'Čeká se na připojení'; } finally { loading = false; }
 }
 function controls() { document.body.classList.remove('quiet'); clearTimeout(hideTimer); hideTimer = setTimeout(() => document.body.classList.add('quiet'), 4500); }
+// Vložené do stadion-led.html (pevná plocha 960×576): vlastní tlačítko skryté, klik přepne celou obrazovku rodiče, kurzor skrytý.
+if (window !== top) { el('full').style.display = 'none'; document.body.style.cursor = 'none'; document.addEventListener('click', () => parent.postMessage('stadion-led-full', location.origin)); }
 el('full').onclick = async () => { try { await document.documentElement.requestFullscreen(); } catch { el('full').textContent = 'Použij F11'; } }; document.onpointermove = controls; document.onpointerdown = controls; controls();
 try { data = JSON.parse(localStorage.getItem('stadion-last-v3')); if (data) tick(); } catch { data = null; }
 try { const c = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()); api = c.apiBase || ''; } catch {}
