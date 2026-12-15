@@ -1,0 +1,91 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><title>Stadionová obrazovka – návod</title>
+<style>
+@page{size:A4;margin:14mm 15mm}
+body{font-family:"DejaVu Sans",system-ui,sans-serif;font-size:10.5pt;color:#1b2430;line-height:1.4;margin:0}
+h1{font-size:19pt;margin:0 0 2mm;color:#0f2a4a}
+.sub{color:#5a6878;margin:0 0 5mm}
+h2{font-size:12.5pt;color:#0f2a4a;margin:5mm 0 2mm;border-bottom:2px solid #63c7ff;padding-bottom:1mm}
+.step{display:grid;grid-template-columns:9mm 1fr;gap:3mm;margin:0 0 3.2mm;page-break-inside:avoid}
+.n{width:8mm;height:8mm;border-radius:50%;background:#1f5fae;color:#fff;font-weight:700;display:grid;place-items:center;font-size:11pt}
+.step b{color:#0f2a4a}
+.url{font-family:"DejaVu Sans Mono",monospace;background:#eef4fb;border:1px solid #c9d9ec;border-radius:3px;padding:.3mm 1.5mm;font-size:9.5pt;white-space:nowrap}
+.box{border:1px solid #c9d9ec;background:#f6f9fd;border-radius:3mm;padding:3mm 4mm;margin:2mm 0 3mm;page-break-inside:avoid}
+.warn{border-color:#f0c36d;background:#fff8e8}
+table{border-collapse:collapse;width:100%;font-size:9.5pt;margin:1mm 0 3mm}
+td,th{border-bottom:1px solid #dbe3ec;padding:1.4mm 2mm;text-align:left;vertical-align:top}
+th{background:#eef4fb;color:#0f2a4a}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}
+img{width:100%;border-radius:2mm;border:1px solid #333}
+.cap{font-size:8.5pt;color:#5a6878;margin-top:1mm}
+ul{margin:1mm 0 2mm;padding-left:5mm}li{margin:.6mm 0}
+.check li{list-style:none;margin-left:-5mm}.check li::before{content:"☐  ";font-size:11pt}
+.foot{margin-top:5mm;font-size:8.5pt;color:#7a8794}
+</style>
+<h1>Stadionová obrazovka – jak ji zprovoznit</h1>
+<p class="sub">O putovní pohár · HC Rytíři Vlašim · 28. 12. 2026 · LED panel zimního stadionu 960 × 576 bodů (5:3)</p>
+
+<h2>Co budeš potřebovat</h2>
+<ul>
+<li>Notebook s <b>Chrome</b> nebo <b>Edge</b> a připojením k internetu (ideálně kabel, jinak stabilní Wi-Fi / hotspot).</li>
+<li><b>HDMI kabel</b> k řídicímu počítači / vstupu LED obrazovky a <b>nabíječku</b> – notebook poběží celý den.</li>
+<li>Obsluhu obrazovky na stadionu (pro první zkoušku).</li>
+</ul>
+
+<h2>Spuštění – krok za krokem</h2>
+<div class="step"><div class="n">1</div><div><b>Připoj notebook přes HDMI</b> a zapoj nabíječku.</div></div>
+<div class="step"><div class="n">2</div><div><b>Win + P → „Pouze druhá obrazovka“.</b> Celá plocha notebooku se pošle na LED, nic se nemusí přetahovat. (Displej notebooku zhasne – to je správně.)</div></div>
+<div class="step"><div class="n">3</div><div><b>Otevři kalibraci</b> v Chrome: <span class="url">www.vlasimskypohar.cz/stadion.html?kalibrace=1</span> a <b>jednou klikni</b> do stránky → přepne se na celou obrazovku.</div></div>
+<div class="step"><div class="n">4</div><div><b>Zkontroluj obraz na LED:</b> bílý rámeček musí být vidět celý po obvodu, kruh musí být kulatý.
+<ul><li><b>Celé a kulaté</b> → pokračuj krokem 5 s odkazem <span class="url">stadion.html</span>.</li>
+<li><b>Vidět jen levý horní kus</b> (LED bere jen výřez plochy) → použij <span class="url">stadion-led.html</span> (kontrola: <span class="url">stadion-led.html?kalibrace=1</span>).</li>
+<li><b>Kruh je ovál / obraz zkreslený</b> → Nastavení Windows → Obrazovka → druhá obrazovka → rozlišení <b>960 × 576</b> nebo <b>1920 × 1152</b> (pokud je v nabídce), zvětšení 100 %.</li></ul></div></div>
+<div class="step"><div class="n">5</div><div><b>Spusť ostrý provoz:</b> <span class="url">www.vlasimskypohar.cz/stadion.html</span> (nebo <span class="url">stadion-led.html</span>), <b>klikni jednou</b> a <b>odsuň myš</b> stranou. Kurzor i tlačítko „Celá obrazovka“ samy zmizí po 4,5 s.</div></div>
+<div class="step"><div class="n">6</div><div><b>Hotovo – dál už nic neovládáš.</b> Obrazovka sama podle času přepíná QR kód, zápasy „Na ledě“, křížové tabulky, pořadí a sponzory. Výsledky zapsané v Adminu se objeví do pár sekund.</div></div>
+
+<div class="box"><b>Všechny odkazy máš i v Adminu</b> → záložka <b>Rozpis</b> → karta „Stadionová obrazovka – odkazy“. Délky jednotlivých snímků nastavíš tamtéž v kartě „Stadionová obrazovka – délka snímků“.</div>
+
+<h2 style="page-break-before:always">Odkazy</h2>
+<table>
+<tr><th>Odkaz</th><th>K čemu</th></tr>
+<tr><td><span class="url">stadion.html</span></td><td>Ostrý provoz – LED ukazuje celou plochu (zmenšenou). Při jiném poměru stran černé okraje, nic se nedeformuje.</td></tr>
+<tr><td><span class="url">stadion-led.html</span></td><td>Ostrý provoz – LED bere jen výřez 960 × 576 vlevo nahoře. Sám přepočítá zvětšení Windows.</td></tr>
+<tr><td><span class="url">…?kalibrace=1</span></td><td>Kalibrační obrazec: rámeček, mřížka, kruh, barvy, stupně šedi a skutečné rozlišení.</td></tr>
+<tr><td><span class="url">…?test=1</span></td><td>Testovací rotace – všechny snímky po 5 s s vymyšlenými výsledky. <b>Nic se neukládá.</b></td></tr>
+<tr><td><span class="url">…?rotace=1</span></td><td>Zkouška se skutečnými daty – střídá zápasy a úpravu ledu dokola.</td></tr>
+</table>
+<p class="cap">Všechny odkazy začínají www.vlasimskypohar.cz/ – např. www.vlasimskypohar.cz/stadion-led.html?test=1</p>
+
+<div class="cols" style="margin-top:4mm">
+<div><img src="kal.png"><div class="cap">Kalibrace – takhle má vypadat celý obraz na LED (rámeček kolem dokola, kulatý kruh).</div></div>
+<div><img src="led.png"><div class="cap">Ostrý provoz – snímek „Na ledě“ se skóre po 1. poločase.</div></div>
+</div>
+
+<h2>Nastavení notebooku (jednou předem)</h2>
+<table>
+<tr><td style="width:40%"><b>Spořič obrazovky a uspání</b></td><td>Vypnout (Nastavení → Systém → Napájení: „Nikdy“ při napájení ze sítě). Stránka sama brání zhasnutí, ale jistota je jistota.</td></tr>
+<tr><td><b>Aktualizace Windows</b></td><td>Pozastavit na den turnaje (Windows Update → Pozastavit na 1 týden).</td></tr>
+<tr><td><b>Zvětšení prohlížeče</b></td><td>100 % (Ctrl + 0).</td></tr>
+<tr><td><b>Oznámení</b></td><td>Zapnout „Nerušit“, ať na LED nevyskakují zprávy z Outlooku/Teams.</td></tr>
+<tr><td><b>Víko notebooku</b></td><td>Nastavit „Při zavření víka: Nedělat nic“ (Ovládací panely → Možnosti napájení), pokud ho chceš zavřít.</td></tr>
+</table>
+
+<h2>Když něco nejde</h2>
+<table>
+<tr><td style="width:40%"><b>Na LED je jen kus obrazu</b></td><td>Použij <span class="url">stadion-led.html</span>.</td></tr>
+<tr><td><b>Obraz je zkreslený / ovál místo kruhu</b></td><td>Změň rozlišení druhé obrazovky (960 × 576, 1920 × 1152), zvětšení 100 %.</td></tr>
+<tr><td><b>Nahoře „Offline · poslední načtené údaje“</b></td><td>Vypadl internet. Obrazovka běží dál s posledními daty a po obnovení se sama srovná.</td></tr>
+<tr><td><b>Nepřepnulo se na celou obrazovku</b></td><td>Klikni do stránky, případně F11.</td></tr>
+<tr><td><b>Je vidět kurzor</b></td><td>Odsuň myš ke kraji a nehýbej s ní.</td></tr>
+<tr><td><b>Výsledek se neukazuje</b></td><td>Zkontroluj zápis v Adminu → Výsledky; projeví se do 5 s.</td></tr>
+</table>
+
+<h2>Zkouška předem na stadionu</h2>
+<ul class="check">
+<li>Kalibrace: rámeček celý, kruh kulatý, barvy sytě.</li>
+<li><span class="url">?test=1</span> aspoň 30 minut bez výpadku a blikání.</li>
+<li>Čitelnost hodin, týmů a skóre z protější tribuny.</li>
+<li>QR kód načíst mobilem z tribuny.</li>
+<li>Barvy výhra / remíza / prohra rozeznatelné při reálném jasu.</li>
+</ul>
+<p class="foot">Vlašimský pohár · www.vlasimskypohar.cz · stav k 14. 12. 2026</p>
+</html>
