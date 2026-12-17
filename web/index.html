@@ -85,6 +85,13 @@ em.hraje{display:block;font:700 10px system-ui;color:#07543c;font-style:normal;l
 .fixture .teams{display:flex;flex-direction:column;gap:3px;margin-top:3px}
 .fixture .side{display:flex;align-items:center;gap:8px;font-weight:650}
 .fixture .side img{width:26px;height:28px;object-fit:contain}
+.stv{display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:4px 12px 4px 5px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.06em;text-decoration:none;line-height:1;min-height:32px;border:1px solid #c9d3dc;background:#eef1f4;color:#7a8794}
+.stv img{width:22px;height:24px;object-fit:contain}
+.stv.live{background:#0f2a47;border-color:#0f2a47;color:#fff}
+.stv.rec{background:#fff;border-color:#0f2a47;color:#0f2a47}
+.stv .dot{width:9px;height:9px;border-radius:50%;background:#e30d1f;box-shadow:0 0 0 0 rgba(227,13,31,.7);animation:stvpulse 1.6s ease-out infinite}
+@keyframes stvpulse{0%{box-shadow:0 0 0 0 rgba(227,13,31,.65);opacity:1}70%{box-shadow:0 0 0 7px rgba(227,13,31,0);opacity:.75}100%{box-shadow:0 0 0 0 rgba(227,13,31,0);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stv .dot{animation:none}}
 .fixture .side .sc{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;min-width:2ch;text-align:right}
 .fixture .side.win{color:#07543c}
 .halves{width:auto;min-width:190px;margin:8px 0}
@@ -313,7 +320,21 @@ function fixture(id) {
   };
   return `<div class="fixture${isLive(m) ? ' live' : ''}" onclick="openMatch(${m.id})" role="button" tabindex="0">
     <small>Plocha ${m.rink} ${RINK[m.rink]} · ${m.place ? `O ${m.place}. místo` : `Skupina ${m.rink}`} · ${status(m)}</small>
-    <div class="teams">${side('home', 0)}${side('away', 1)}</div>${isLive(m) ? '<em class="hraje">HRAJE SE</em>' : ''}</div>`;
+    <div class="teams">${side('home', 0)}${side('away', 1)}</div>${isLive(m) ? '<em class="hraje">HRAJE SE</em>' : ''}${streamBtn(m)}</div>`;
+}
+// Přenos CzechIceHockey.tv: před zápasem šedé PŘENOS, během zápasu LIVE s pulzující tečkou, po zápase ZÁZNAM (je-li odkaz).
+let STREAMS = { vychozi: 'https://www.czechicehockey.tv/cs/club/hc-rytiri-vlasim/Turnaje', zapasy: {}, zaznamy: {} };
+fetch('data/prenosy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.vychozi) { STREAMS = { zapasy: {}, zaznamy: {}, ...j }; if (page === 'program') render(); } }).catch(() => {});
+function streamBtn(m) {
+  const b = blockOf(m), now = pragueNow();
+  const ended = m.periods.length === 2 || now.date > DAY || (now.date === DAY && b && now.minute >= b.to);
+  const live = isLive(m);
+  const url = (ended && !live ? STREAMS.zaznamy?.[m.id] : null) || STREAMS.zapasy?.[m.id] || STREAMS.vychozi;
+  if (!url || !/^https:\/\//.test(url)) return '';
+  const a = (cls, inner, label) => `<a class="stv${cls}" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${label}">${inner}</a>`;
+  if (live) return a(' live', '<img src="loga/prenos-ikona.png" alt="">LIVE<span class="dot" aria-hidden="true"></span>', 'Živý přenos utkání na CzechIceHockey.tv');
+  if (ended) return a(' rec', '<img src="loga/prenos-ikona.png" alt="">ZÁZNAM', 'Záznam utkání na CzechIceHockey.tv');
+  return a('', '<img src="loga/prenos-ikona-seda.png" alt="">PŘENOS', 'Přenos utkání na CzechIceHockey.tv');
 }
 // Stažení rozpisu / obědových oken – stejný kód a stejná data (/api/public) jako v Adminu.
 function exportBox(kind, title) {
