@@ -465,7 +465,7 @@ window.addEventListener('resize', sizeMap);
 function render() {
   if (!M) return;
   if (!PAGES[page]) page = 'prehled';
-  const tabs = (M.sponsors || []).length ? [...TABS, ['sponzori', 'Sponzoři']] : TABS;
+  const tabs = (M.sponsors || []).length ? TABS.flatMap((t) => t[0] === 'mapa' ? [['sponzori', 'Sponzoři'], t] : [t]) : TABS;   // Sponzoři před Mapou klubů
   if (page === 'sponzori' && tabs === TABS) page = 'prehled';
   showMap(page === 'mapa');
   const navs = $('navs'), keep = navs.scrollLeft, html = tabs.map(([k, n]) => `<button class="${page === k ? 'on' : ''}" data-page="${k}">${n}</button>`).join('');
