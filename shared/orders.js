@@ -6,7 +6,8 @@ export const ORGANIZER_CC = 'martin.kakos@email.cz';
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Ověří vstup formuláře. Vrací { value, errors }; errors je objekt pole → česká hláška. */
-export function validateOrder(input) {
+/** opts.emailOptional: správce může uložit objednávku bez e-mailu (vyplněný e-mail ale musí mít platný tvar). */
+export function validateOrder(input, opts = {}) {
   const errors = {};
   const int = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
   const players = int(input?.players);
@@ -15,7 +16,7 @@ export function validateOrder(input) {
   if (!Number.isInteger(staff) || staff < 0 || staff > 99) errors.staff = 'Zadej celé číslo 0 až 99.';
   const note = ''; // poznámka k objednávce byla zrušena (23. 11. 2026)
   const email = typeof input?.email === 'string' ? input.email.trim() : '';
-  if (!email) errors.email = 'Vyplň e-mail pro potvrzení.';
+  if (!email) { if (!opts.emailOptional) errors.email = 'Vyplň e-mail pro potvrzení.'; }
   else if (!EMAIL_RE.test(email) || email.length > 200) errors.email = 'E-mail nemá platný tvar.';
   const version = input?.version === null || input?.version === undefined ? null : int(input.version);
   if (version !== null && !Number.isInteger(version)) errors.version = 'Neplatná verze objednávky.';

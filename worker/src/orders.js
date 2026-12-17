@@ -95,7 +95,7 @@ async function enqueueConfirmation(q, label, order, t, lunch, recipients = null)
   await q(
     `INSERT INTO mail_outbox (kind, dedupe_key, to_addr, cc_addr, subject, body_text)
      VALUES ('order_confirmation', $1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
-    [`order:${order.key}:v${order.version}`, recipients?.to || order.email, recipients?.cc || ORGANIZER_CC, mail.subject, mail.body],
+    [`order:${order.key}:v${order.version}`, recipients?.to || order.email, recipients && 'cc' in recipients ? recipients.cc : ORGANIZER_CC, mail.subject, mail.body],
   );
 }
 
@@ -180,7 +180,7 @@ export async function adminSaveOrder(q, key, input, actor, nowIso) {
   return withTx(q, async () => {
     const [k] = await q(`SELECT key, label FROM order_key WHERE key = $1`, [key]);
     if (!k) throw new ApiError(404, 'Neznámý objednatel.');
-    const { value, errors } = validateOrder(input);
+    const { value, errors } = validateOrder(input, { emailOptional: true });
     if (Object.keys(errors).length) throw new ApiError(422, 'Zkontroluj zvýrazněná pole.', { fields: errors });
     const [cur] = await q(`SELECT version, players, staff, note, email FROM lunch_order WHERE key = $1 FOR UPDATE`, [key]);
     const [first] = await q(`SELECT email FROM lunch_order_history WHERE key = $1 ORDER BY version LIMIT 1`, [key]);
@@ -206,10 +206,14 @@ export async function adminSaveOrder(q, key, input, actor, nowIso) {
     const t = await tournamentInfo(q, nowIso);
     const info = await keyInfo(q, key);
     // Změna: e-mail jde na adresu z první objednávky týmu, v kopii pořadatel (Kakos) a případně nově zadaný e-mail.
-    const original = first?.email || cur?.email || o.email;
-    const cc = [ORGANIZER_CC, ...(o.email.toLowerCase() !== original.toLowerCase() ? [o.email] : [])].join(', ');
+    // Bez e-mailu týmu (správce ho nezadal ani dřív nebyl) jde potvrzení jen pořadateli.
+    const original = first?.email || cur?.email || o.email || '';
+    const to = original || ORGANIZER_CC;
+    const cc = original
+      ? [ORGANIZER_CC, ...(o.email && o.email.toLowerCase() !== original.toLowerCase() ? [o.email] : [])].join(', ')
+      : null;
     const before = cur ? { players: cur.players, staff: cur.staff } : null;
-    await enqueueConfirmation(q, k.label, { ...o, key, before }, t, info.lunch, { to: original, cc });
+    await enqueueConfirmation(q, k.label, { ...o, key, before }, t, info.lunch, { to, cc });
     await bumpRevision(q);
     return { order: orderRow(o) };
   });

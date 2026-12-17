@@ -105,7 +105,7 @@ export async function buildSummary(q, stage = 'final') {
       : ['Objednaly všechny týmy.', '']),
     'Objednávky podle týmů:',
     ...d.teams.map((r) => r.ordered
-      ? `• ${r.label}: hráči ${r.players}, realizační tým ${r.staff}, celkem ${r.portions} porcí (${czk(r.price)}) · ${r.email}${r.note ? ` · pozn.: ${r.note}` : ''}`
+      ? `• ${r.label}: hráči ${r.players}, realizační tým ${r.staff}, celkem ${r.portions} porcí (${czk(r.price)})${r.email ? ` · ${r.email}` : ''}${r.note ? ` · pozn.: ${r.note}` : ''}`
       : `• ${r.label}: NEOBJEDNÁNO`),
     '',
     `Objednalo: ${d.ordered} z ${d.teams.length}`,

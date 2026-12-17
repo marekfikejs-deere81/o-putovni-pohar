@@ -236,6 +236,14 @@ const tabsHtml = () => `<div class="tabs">${TABS.map(([k, n]) => `<button data-t
 const ctx = { call: (...a) => call(...a), download: (...a) => download(...a), api: () => api, tabs: () => tabsHtml(), esc, fmt, czk, flash: (t, m) => { flash = { t, m }; }, head: () => headHtml() };
 const headHtml = () => `${banner()}${tabsHtml()}`;
 function wireTabs() {}
+document.addEventListener('click', async (e) => {   // aktuální přehled objednaných obědů → PDF
+  const b = e.target.closest('#ob-pdf'); if (!b || b.disabled) return;
+  const label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
+  const d = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date());
+  try { await download('/api/admin/obedy.pdf', `prehled_obedu_${d}.pdf`); b.textContent = 'Staženo ✓'; setTimeout(() => { b.textContent = label; }, 2500); }
+  catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+  b.disabled = false;
+});
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderAdmin(); window.scrollTo(0, 0); } });
 
 const MAIL_STATUS = { pending: ['čeká', 'no'], sending: ['odesílá se', 'no'], sent: ['odesláno', 'ok'], failed: ['chyba', 'err'], unknown: ['ke kontrole', 'err'] };
@@ -297,6 +305,7 @@ async function renderAdmin() {
     ${tabsHtml()}
     <section class="card"><h2>Objednávky obědů</h2>
       <div class="muted">Cena: hráč ${czk(prices.player)}, realizační tým ${czk(prices.staff)}. Uzávěrka pro týmy 12. 12. 2026 ve 24:00. Ty můžeš měnit kdykoli – každá změna jde do historie a odejde nové potvrzení.</div>
+      <div style="margin:10px 0"><button class="btn secondary" type="button" id="ob-pdf">Stáhnout aktuální přehled obědů (PDF)</button></div>
       <div class="orders-wrap"><table class="orders">
         <thead><tr><th>Tým</th><th class="num">Hráči</th><th class="num">RT</th><th class="num">Cena</th><th class="hide-m">E-mail</th><th>Stav</th><th></th></tr></thead>
         <tbody>${rows.map((r) => {
@@ -379,7 +388,7 @@ function openEdit(r) {
   row.firstElementChild.innerHTML = `<form id="e-${r.key}"><div class="edit">
     <div><label>Hráči</label><input name="players" inputmode="numeric" value="${r.players ?? 0}"></div>
     <div><label>Realizační tým</label><input name="staff" inputmode="numeric" value="${r.staff ?? 0}"></div></div>
-    <label>E-mail pro potvrzení</label><input name="email" type="email" value="${esc(r.email || '')}">
+    <label>E-mail pro potvrzení <span class="muted">(nepovinný – bez něj jde potvrzení jen Martinu Kakosovi)</span></label><input name="email" type="email" value="${esc(r.email || '')}">
     ${r.version ? `<div class="muted" style="margin-top:6px">Po uložení odejde e-mail o změně s původním (${r.players} + ${r.staff}) a novým počtem obědů – na e-mail z první objednávky týmu, v kopii Martin Kakos (a nový e-mail, pokud ho změníš).</div>` : ''}
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn" type="submit">${r.version ? 'Uložit a poslat e-mail o změně' : 'Uložit a poslat potvrzení'}</button>
     <button class="btn secondary" type="button" data-cancel>Zrušit</button></div><div class="muted" data-msg></div></form>`;

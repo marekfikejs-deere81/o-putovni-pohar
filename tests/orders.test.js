@@ -179,3 +179,15 @@ test('Admin: cena a menu – validace, uložení do modelu, audit a revize', asy
   const log = await q(`SELECT action FROM audit_log WHERE action = 'lunch.settings'`);
   assert.equal(log.length, 1);
 });
+
+test('Správce: objednávka bez e-mailu projde, potvrzení jde jen pořadateli; tým bez e-mailu musí e-mail zadat', async () => {
+  assert.ok(validateOrder({ players: 1, staff: 0, email: '' }).errors.email);
+  assert.equal(validateOrder({ players: 1, staff: 0, email: '' }, { emailOptional: true }).errors.email, undefined);
+  assert.ok(validateOrder({ players: 1, staff: 0, email: 'spatne' }, { emailOptional: true }).errors.email);
+  const { q } = await setup();
+  const r = await adminSaveOrder(q, 'SLA', { players: 10, staff: 2, email: '', version: null }, 'admin:m', '2026-12-17T10:00:00Z');
+  assert.equal(r.order.players, 10);
+  const [m] = await q(`SELECT to_addr, cc_addr FROM mail_outbox ORDER BY id DESC LIMIT 1`);
+  assert.equal(m.to_addr, 'martin.kakos@email.cz');
+  assert.equal(m.cc_addr, null);
+});

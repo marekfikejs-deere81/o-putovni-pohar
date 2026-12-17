@@ -498,7 +498,7 @@ const MISS_BG = hex('#fde2e2'), MISS = hex('#b91c1c'), OKBG = hex('#e8f5ec'), OK
 
 /**
  * @param d výsledek summaryData() z mail.js
- * @param stage 'pre' | 'final'
+ * @param stage 'pre' | 'final' | 'now' (aktuální přehled stažený správcem)
  */
 export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new Date()) {
   const pdf = await PDFDocument.create();
@@ -512,8 +512,10 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
   const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' }).format(generatedAt);
   const x = 12 * mm, width = W - 24 * mm;
   pg.text('Souhrn objednaných obědů', x, H - 16 * mm, 18, { b: true, color: NAVY });
-  pg.text(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně' : 'Konečný stav po uzávěrce objednávek 12. 12. 2026',
-    x, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : OK });
+  pg.text(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně'
+    : stage === 'now' ? 'Aktuální přehled objednávek – včetně objednávek a změn zadaných správcem'
+    : 'Konečný stav po uzávěrce objednávek 12. 12. 2026',
+    x, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : stage === 'now' ? BLUE : OK });
   pg.text(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku`, x, H - 28 * mm, 9, { color: GREY });
   pg.right(`Stav k ${stamp}`, x + width, H - 16 * mm, 10, { b: true, color: NAVY });
 
@@ -560,7 +562,8 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
         pg.center(v, c0 + cols[1 + j] / 2, mid, j === 2 ? 10.5 : 10, { b: j >= 2, color: j === 2 ? NAVY : BLACK });
         c0 += cols[1 + j];
       });
-      pg.text(r.email, c0 + 2.5 * mm, mid, pg.fit(r.email, 8.5, false, cols[5] - 5 * mm), { color: TXT });
+      const em = r.email || '(bez e-mailu – zadal správce)';
+      pg.text(em, c0 + 2.5 * mm, mid, pg.fit(em, 8.5, false, cols[5] - 5 * mm), { color: r.email ? TXT : GREY });
       c0 += cols[5];
       const note = r.note.length > 60 ? `${r.note.slice(0, 58)}…` : r.note;
       pg.text(note, c0 + 2.5 * mm, mid, pg.fit(note, 8, false, cols[6] - 5 * mm), { color: TXT });

@@ -130,6 +130,9 @@ test('Souhrn: PDF příloha v MIME a seznam neobjednaných', async () => {
   assert.match(mime, /multipart\/mixed/);
   assert.match(mime, /filename="souhrn.pdf"/);
   if (process.env.PRINT_OUT) (await import('node:fs')).writeFileSync(`${process.env.PRINT_OUT}/souhrn.pdf`, pdf);
+  const now = await generateLunchSummaryPdf(await summaryData(q), 'now', fonts);   // aktuální přehled pro správce
+  assert.ok(now.length > 1000);
+  if (process.env.PRINT_OUT) (await import('node:fs')).writeFileSync(`${process.env.PRINT_OUT}/prehled.pdf`, now);
 });
 
 test('Zkušební e-mail jde jen na zadanou adresu', async () => {

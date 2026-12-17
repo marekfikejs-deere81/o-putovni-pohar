@@ -288,6 +288,18 @@ export default {
           },
         });
       }
+      if (url.pathname === '/api/admin/obedy.pdf' && request.method === 'GET') {
+        await requireAdmin(request, env);
+        const bytes = await withClient(env, ctx, async (q) => generateLunchSummaryPdf(await summaryData(q), 'now', { regular: fontRegular, bold: fontBold }));
+        const d = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date());
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf', ...SECURITY_HEADERS, ...corsHeaders(request, env),
+            'Content-Disposition': `attachment; filename="prehled_obedu_${d}.pdf"`, 'Cache-Control': 'no-store',
+          },
+        });
+      }
       if (url.pathname === '/api/admin/rucni-zapis' && request.method === 'GET') {
         await requireAdmin(request, env);
         const which = url.searchParams.get('list') || '';
