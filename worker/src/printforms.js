@@ -52,9 +52,12 @@ class Pg {
 }
 
 /** Loga HC Rytíři Vlašim a turnaje (PNG bajty) → vložené obrázky; chybějící se tiše vynechá. */
-export async function embedBrand(pdf, b = {}) {
-  const one = async (bytes) => { try { return bytes ? await pdf.embedPng(bytes) : null; } catch { return null; } };
-  return { hc: await one(b.hc), cup: await one(b.cup) };
+// JPEG (bez dekódování) – PNG s průhledností je pro limit CPU Workeru příliš drahé.
+export async function embedBrand(pdf, b = {}, ice = false) {
+  const one = async (bytes) => {
+    try { if (!bytes) return null; return bytes[0] === 0xff && bytes[1] === 0xd8 ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes); } catch { return null; }
+  };
+  return ice ? { hc: await one(b.hcIce || b.hc), cup: await one(b.cupIce || b.cup) } : { hc: await one(b.hc), cup: await one(b.cup) };
 }
 function drawLogo(pg, img, x, y, h) {
   if (!img) return;
@@ -363,7 +366,7 @@ export async function generatePrintForm(m, which, fonts, loadImage, generatedAt 
   };
   await Promise.all(need.map(async (t) => logos.set(t.id, await embed(t))));
   const homeLogo = logos.get(home?.id) ?? await embed(home);
-  const brand = { hc: await embed({ logo: { web: 'loga/pdf/hc.png' } }), cup: await embed({ logo: { web: 'loga/pdf/turnaj.png' } }) };
+  const brand = { hc: await embed({ logo: { web: 'loga/pdf/hc.jpg' } }), cup: await embed({ logo: { web: 'loga/pdf/turnaj.jpg' } }) };
 
   const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'short', timeStyle: 'short' }).format(generatedAt);
   const D = { f, fb, groups, when, placements, logos, homeLogo, brand, stamp, revision: m.revision };
@@ -481,7 +484,7 @@ export async function generateFlyer(m, which, fonts, logoBytes, brandBytes = {})
   const fb = await pdf.embedFont(fonts.bold, { subset: true });
   let logo = null;
   try { if (logoBytes) logo = await pdf.embedPng(logoBytes); } catch { logo = null; }
-  const brand = await embedBrand(pdf, brandBytes);
+  const brand = await embedBrand(pdf, brandBytes, true);
   const C = flyerContent(m);
   if (which === 'a5') {
     drawFlyer(new Pg(pdf.addPage(A5), f, fb), logo, C, brand);

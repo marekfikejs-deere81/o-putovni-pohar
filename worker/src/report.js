@@ -112,7 +112,7 @@ export async function generateReport(q, fonts, generatedAt = new Date(), brandBy
   const logo = async (bytes, x) => {
     try {
       if (!bytes) return;
-      const img = await pdf.embedPng(bytes), sc = Math.min(LB / img.width, LB / img.height);
+      const img = bytes[0] === 0xff && bytes[1] === 0xd8 ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes), sc = Math.min(LB / img.width, LB / img.height);
       L.page.drawImage(img, { x: x + (LB - img.width * sc) / 2, y: top - LB + (LB - img.height * sc) / 2, width: img.width * sc, height: img.height * sc });
     } catch { /* bez loga */ }
   };

@@ -214,8 +214,8 @@ async function loadBrand(env) {
   if (brandCache) return brandCache;
   const base = `${env.PUBLIC_ORIGIN || 'https://www.vlasimskypohar.cz'}/`;
   const get = async (u) => { try { const r = await fetch(new URL(u, base), { cf: { cacheTtl: 3600 } }); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch { return null; } };
-  const b = { hc: await get('loga/pdf/hc.png'), cup: await get('loga/pdf/turnaj.png') };
-  if (b.hc && b.cup) brandCache = b;
+  const b = { hc: await get('loga/pdf/hc.jpg'), cup: await get('loga/pdf/turnaj.jpg'), hcIce: await get('loga/pdf/hc-ice.jpg'), cupIce: await get('loga/pdf/turnaj-ice.jpg') };
+  if (b.hc && b.cup && b.hcIce && b.cupIce) brandCache = b;
   return b;
 }
 

@@ -42,6 +42,6 @@ test('PDF zápis: není před finále, po finále obsahuje vše a cache drží j
   await savePeriod(q, M.matches.find((m) => m.place === 9).id, 2, { home: 0, away: 1 }, A); // oprava → nová verze
   await reportPdf(q, fonts);
   assert.equal((await q(`SELECT count(*)::int n FROM report_pdf`))[0].n, 2);
-  const brand = { hc: readFileSync(new URL('../loga/pdf/hc.png', import.meta.url)), cup: readFileSync(new URL('../loga/pdf/turnaj.png', import.meta.url)) };
+  const brand = { hc: readFileSync(new URL('../loga/pdf/hc.jpg', import.meta.url)), cup: readFileSync(new URL('../loga/pdf/turnaj.jpg', import.meta.url)) };
   if (process.env.REPORT_OUT) writeFileSync(process.env.REPORT_OUT, (await generateReport(q, fonts, new Date(), brand)).bytes);
 });
