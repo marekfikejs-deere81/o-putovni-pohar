@@ -16,6 +16,18 @@ function loadFonts(base) {
   return fontsReady;
 }
 
+// Loga do hlavičky: vlevo HC Rytíři Vlašim, vpravo logo turnaje O putovní pohár.
+const imgCache = {};
+function loadImg(src) {
+  if (!imgCache[src]) imgCache[src] = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  return imgCache[src];
+}
+async function drawBrand(g, base, left, right, top, size) {
+  const [hc, cup] = await Promise.all([loadImg(`${base}loga/pdf/hc.png`), loadImg(`${base}loga/pdf/turnaj.png`)]);
+  const put = (im, x) => { if (!im) return; const sc = Math.min(size / im.width, size / im.height), w = im.width * sc, h = im.height * sc; g.drawImage(im, x + (size - w) / 2, top + (size - h) / 2, w, h); };
+  put(hc, left); put(cup, right - size);
+}
+
 // Drobné razítko vpravo dole: z jakého stavu aplikace soubor vznikl.
 function stampAt(g, right, y) {
   const stamp = new Date().toLocaleString('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -37,27 +49,29 @@ export async function drawSchedule(M, base = '') {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   g.textBaseline = 'middle';
   const font = (size, bold = false, italic = false) => { g.font = `${italic ? 'italic ' : ''}${bold ? '700' : '400'} ${size}px ${FONT}, "DejaVu Sans", Verdana, sans-serif`; };
-  const text = (s, x, y, { size = 26, bold = false, italic = false, color = '#111', max, fit = false } = {}) => {
-    font(size, bold, italic); g.fillStyle = color;
+  const text = (s, x, y, { size = 26, bold = false, italic = false, color = '#111', max, fit = false, center = false } = {}) => {
+    font(size, bold, italic); g.fillStyle = color; g.textAlign = center ? 'center' : 'left';
     let str = String(s);
     if (max && fit) while (g.measureText(str).width > max && size > 20) font(--size, bold, italic);
     if (max) while (g.measureText(str).width > max && str.length > 3) str = str.slice(0, -2) + '…';
-    g.fillText(str, x, y);
+    g.fillText(str, x, y); g.textAlign = 'left';
   };
   const rect = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };
   const L = 120, R = W - 120, TW = R - L, PAD = 17;
+  const LOGO = 190, HT = { center: true, max: TW - 2 * (LOGO + 20) };
+  await drawBrand(g, base, L, R, 70, LOGO);
 
   const team = (id) => M.teams.find((t) => t.id === id);
   const match = (id) => M.matches.find((m) => m.id === id);
   let y = 150;
-  text(M.tournament?.name || 'Vánoční turnaj 2. tříd o Putovní pohár', 136, y, { size: 62, bold: true, color: NAVY, max: TW });
+  text(M.tournament?.name || 'Vánoční turnaj 2. tříd o Putovní pohár', W / 2, y, { size: 56, bold: true, color: NAVY, fit: true, ...HT });
   y += 72;
-  text('Ročník 2019 · pondělí 28. 12. 2026 · Zimní stadion Vlašim · časový rozpis', 136, y, { size: 30, color: GRAY });
+  text('Ročník 2019 · pondělí 28. 12. 2026 · Zimní stadion Vlašim · časový rozpis', W / 2, y, { size: 28, color: GRAY, fit: true, ...HT });
   y += 48;
   const pauseR = M.blocks.find((x) => !x.games.length && /poledn/i.test(x.title));
   const finalB = M.blocks.find((x) => x.games.some((id) => M.matches.find((mm) => mm.id === id)?.place === 1));
-  text(`Začátek v ${hm(M.blocks[0].from)}${finalB ? `, finále končí ${hm(finalB.to)}` : pauseR ? ` · polední pauza ${hm(pauseR.from)}–${hm(pauseR.to)}` : ''}`, 136, y, { size: 30, bold: true, color: BLUE });
-  y += 38;
+  text(`Začátek v ${hm(M.blocks[0].from)}${finalB ? `, finále končí ${hm(finalB.to)}` : pauseR ? ` · polední pauza ${hm(pauseR.from)}–${hm(pauseR.to)}` : ''}`, W / 2, y, { ...HT, fit: true, size: 30, bold: true, color: BLUE });
+  y = Math.max(y + 38, 70 + LOGO + 20);
 
   // --- skupiny ---
   const half = TW / 2;
@@ -226,7 +240,7 @@ export async function drawLunches(M, base = '') {
   g.fillStyle = '#fff'; g.fillRect(0, 0, LW, LH);
   g.textBaseline = 'middle';
   const font = (size, bold = false) => { g.font = `${bold ? '700' : '400'} ${size}px ${FONT}, "DejaVu Sans", Verdana, sans-serif`; };
-  const text = (str, x, y, size, { bold = false, color = '#111' } = {}) => { font(size, bold); g.fillStyle = color; g.fillText(String(str), x, y); };
+  const text = (str, x, y, size, { bold = false, color = '#111', center = false } = {}) => { font(size, bold); g.fillStyle = color; g.textAlign = center ? 'center' : 'left'; g.fillText(String(str), x, y); g.textAlign = 'left'; };
   const team = (id) => M.teams.find((t) => t.id === id);
   const L = 130, R = LW - 110, TW = R - L, PAD = 18;
 
@@ -253,12 +267,15 @@ export async function drawLunches(M, base = '') {
     for (const w of String(str).split(' ')) { const nx = line ? `${line} ${w}` : w; if (g.measureText(nx).width > max && line) { out.push(line); line = w; } else line = nx; }
     if (line) out.push(line); return out;
   };
-  let y = 145;
-  text('Obědy – časová okna', L0, y, 62, { bold: true, color: NAVY });
+  const LOGO = 180, CX = (L + R) / 2, HW = TW - 2 * (LOGO + 24);
+  await drawBrand(g, base, L, R, 50, LOGO);
+  let y = 125;
+  text('Obědy – časová okna', CX, y, 62, { bold: true, color: NAVY, center: true });
   y += 64;
-  text('Vánoční turnaj 2. tříd o Putovní pohár · pondělí 28. 12. 2026 · Zimní stadion Vlašim', L0, y, 31, { color: GRAY });
-  y += 50;
-  for (const ln of wrap(subtitle, 32, true, TW - 2 * PAD)) { text(ln, L0, y, 32, { bold: true, color: BLUE }); y += 42; }
+  { const st = 'Vánoční turnaj 2. tříd o Putovní pohár · pondělí 28. 12. 2026 · Zimní stadion Vlašim'; let z = 29; font(z); while (g.measureText(st).width > HW && z > 20) font(--z); text(st, CX, y, z, { color: GRAY, center: true }); y += 42; }
+  y += 8;
+  for (const ln of wrap(subtitle, 30, true, HW)) { text(ln, CX, y, 30, { bold: true, color: BLUE, center: true }); y += 40; }
+  y = Math.max(y, 50 + LOGO + 16);
 
   const cols = [L, L + 242, L + 640, L + 918, L + 1248, R];
   const HH = 126;

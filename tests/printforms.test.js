@@ -48,9 +48,12 @@ test('Leták: obsah a datum podle aktuálních dat, A5 i 2× na A4', async () =>
   assert.ok(c2.items.some(([t, d]) => t === 'Pro rodiče' && d.includes('tipy v okolí')));
   assert.ok(c2.items.some(([t]) => t === 'Report turnaje'));
   const logo = readFileSync(new URL('../loga/rytiri-vlasim-qr.png', import.meta.url));
+  const brand = { hc: readFileSync(new URL('../loga/pdf/hc.png', import.meta.url)), cup: readFileSync(new URL('../loga/pdf/turnaj.png', import.meta.url)) };
   for (const [fmt, pages] of [['a5', 1], ['2xa4', 1]]) {
-    const doc = await PDFDocument.load(await generateFlyer(M, fmt, fonts, logo));
+    const bytes = await generateFlyer(M, fmt, fonts, logo, brand);
+    const doc = await PDFDocument.load(bytes);
     assert.equal(doc.getPageCount(), pages);
+    if (process.env.PRINT_OUT) writeFileSync(`${process.env.PRINT_OUT}/letak_${fmt}.pdf`, bytes);
   }
 });
 

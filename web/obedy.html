@@ -11,7 +11,7 @@
   *{box-sizing:border-box}
   :root{--navy:#10335c;--blue:#1f5fae;--ink:#10233f;--muted:#5d6f8a;--line:#dfe6f0;--bg:#f4f6fa;--ok:#1e7a46;--err:#b42318}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.4}
-  header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center}
+  header{background:var(--navy);color:#fff;padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:center}
   header img{width:44px;height:44px;background:#fff;border-radius:10px;object-fit:contain;padding:3px}
   header small{opacity:.8;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
   header h1{margin:0;font-size:19px}
@@ -54,8 +54,9 @@
 </head>
 <body>
 <header>
-  <img src="loga/web/VLA.png" alt="">
+  <img src="loga/web/VLA.png" alt="HC Rytíři Vlašim">
   <div><small>Vánoční turnaj · 28.&nbsp;12.&nbsp;2026</small><h1>Objednávka obědů</h1></div>
+  <img src="loga/turnaj/turnaj-web.png" alt="Turnaj 2. tříd O putovní pohár">
 </header>
 <main id="app"><div class="center">Načítání…</div></main>
 <footer>HC Rytíři Vlašim · O putovní pohár</footer>

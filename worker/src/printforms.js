@@ -51,6 +51,11 @@ class Pg {
   fit(s, size, b, max) { let z = size; while (z > 4 && this.w(s, z, b) > max) z -= 0.2; return z; }
 }
 
+/** Loga HC Rytíři Vlašim a turnaje (PNG bajty) → vložené obrázky; chybějící se tiše vynechá. */
+export async function embedBrand(pdf, b = {}) {
+  const one = async (bytes) => { try { return bytes ? await pdf.embedPng(bytes) : null; } catch { return null; } };
+  return { hc: await one(b.hc), cup: await one(b.cup) };
+}
 function drawLogo(pg, img, x, y, h) {
   if (!img) return;
   const s = Math.min(h / img.width, h / img.height);
@@ -146,10 +151,14 @@ function crossTable(pg, D, g, x, top, width, rowH, fs, headH) {
   return y;
 }
 
+/** Symetrická hlavička: vlevo HC Rytíři Vlašim, uprostřed nadpis, vpravo logo turnaje O putovní pohár. */
 function header(pg, D, W, H, title, sub) {
-  pg.text(title, 12 * mm, H - 15 * mm, 15, { b: true, color: NAVY });
-  pg.text(sub || TITLE, 12 * mm, H - 20.5 * mm, 8.5, { color: GREY });
-  drawLogo(pg, D.homeLogo, W - 26 * mm, H - 23 * mm, 14 * mm);
+  const L = 14 * mm, room = W - 2 * (12 * mm + L + 4 * mm);
+  drawLogo(pg, D.brand?.hc || D.homeLogo, 12 * mm, H - 23 * mm, L);
+  drawLogo(pg, D.brand?.cup, W - 12 * mm - L, H - 23 * mm, L);
+  pg.center(title, W / 2, H - 15 * mm, pg.fit(title, 15, true, room), { b: true, color: NAVY });
+  const st = sub || TITLE;
+  pg.center(st, W / 2, H - 20.5 * mm, pg.fit(st, 8.5, false, room), { color: GREY });
 }
 function footer(pg, D, W, note) {
   pg.text(note, 12 * mm, 7 * mm, 7, { color: GREY });
@@ -354,9 +363,10 @@ export async function generatePrintForm(m, which, fonts, loadImage, generatedAt 
   };
   await Promise.all(need.map(async (t) => logos.set(t.id, await embed(t))));
   const homeLogo = logos.get(home?.id) ?? await embed(home);
+  const brand = { hc: await embed({ logo: { web: 'loga/pdf/hc.png' } }), cup: await embed({ logo: { web: 'loga/pdf/turnaj.png' } }) };
 
   const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'short', timeStyle: 'short' }).format(generatedAt);
-  const D = { f, fb, groups, when, placements, logos, homeLogo, stamp, revision: m.revision };
+  const D = { f, fb, groups, when, placements, logos, homeLogo, brand, stamp, revision: m.revision };
   const k = String(which);
   if (k === '1' || k === 'vse') pageBoth(pdf, D);
   if (k === '2' || k === 'vse') pageGroup(pdf, D, 'A');
@@ -423,14 +433,19 @@ function drawQr(pg, logo, x, y, size) {
   }
 }
 
-function drawFlyer(pg, logo, C) {
+function drawFlyer(pg, logo, C, brand = {}) {
   const [W, H] = A5;
   pg.fill(0, 0, W, H, ICE);
-  for (const [fx, fy, fr] of [[16, 196, 7], [132, 190, 9], [22, 150, 4.5], [128, 22, 6], [18, 18, 5], [70, 203, 3.5]]) flake(pg, fx * mm, fy * mm, fr * mm, FLAKE);
+  for (const [fx, fy, fr] of [[22, 150, 4.5], [128, 22, 6], [18, 18, 5], [126, 150, 4]]) flake(pg, fx * mm, fy * mm, fr * mm, FLAKE);
+  // symetricky: vlevo HC Rytíři Vlašim, vpravo logo turnaje
+  const LB = 25 * mm;
+  drawLogo(pg, brand.hc, 7 * mm, H - 8 * mm - LB, LB);
+  drawLogo(pg, brand.cup, W - 7 * mm - LB, H - 8 * mm - LB, LB);
+  const room = W - 2 * (7 * mm + LB + 2 * mm);
   pg.center(`${C.weekday.toUpperCase()} · ${C.date}`, W / 2, H - 14 * mm, 9, { b: true, color: XRED });
-  pg.center('Naskenuj a sleduj', W / 2, H - 25 * mm, 23, { b: true, color: NAVY2 });
-  pg.center(C.title, W / 2, H - 33 * mm, pg.fit(C.title, 15, true, W - 20 * mm), { b: true, color: BLUE2 });
-  const qs = 78 * mm, qx = (W - qs) / 2, qy = H - 42 * mm - qs;
+  pg.center('Naskenuj a sleduj', W / 2, H - 25 * mm, pg.fit('Naskenuj a sleduj', 23, true, room), { b: true, color: NAVY2 });
+  pg.center(C.title, W / 2, H - 36 * mm, pg.fit(C.title, 15, true, W - 20 * mm), { b: true, color: BLUE2 });
+  const qs = 76 * mm, qx = (W - qs) / 2, qy = H - 44 * mm - qs;
   drawQr(pg, logo, qx, qy, qs);
   const g = 4 * mm, L = 10 * mm;
   for (const [x0, y0, dx, dy] of [[qx - g, qy - g, 1, 1], [qx + qs + g, qy - g, -1, 1], [qx - g, qy + qs + g, 1, -1], [qx + qs + g, qy + qs + g, -1, -1]]) {
@@ -457,7 +472,7 @@ function drawFlyer(pg, logo, C) {
  * @param which 'a5' | '2xa4'
  * @param logoBytes PNG loga do QR (nebo null)
  */
-export async function generateFlyer(m, which, fonts, logoBytes) {
+export async function generateFlyer(m, which, fonts, logoBytes, brandBytes = {}) {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`Leták – ${FLYER_SHOW}`);
@@ -466,9 +481,10 @@ export async function generateFlyer(m, which, fonts, logoBytes) {
   const fb = await pdf.embedFont(fonts.bold, { subset: true });
   let logo = null;
   try { if (logoBytes) logo = await pdf.embedPng(logoBytes); } catch { logo = null; }
+  const brand = await embedBrand(pdf, brandBytes);
   const C = flyerContent(m);
   if (which === 'a5') {
-    drawFlyer(new Pg(pdf.addPage(A5), f, fb), logo, C);
+    drawFlyer(new Pg(pdf.addPage(A5), f, fb), logo, C, brand);
   } else {
     const [LW, LH] = A4L;
     const page = pdf.addPage(A4L);
@@ -477,7 +493,7 @@ export async function generateFlyer(m, which, fonts, logoBytes) {
     const fw = A5[0] * sc, fh = A5[1] * sc, gap = (LW - 2 * fw) / 4;
     for (const x0 of [gap, LW / 2 + gap]) {
       page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sc, 0, 0, sc, x0, margin));
-      drawFlyer(pg, logo, C);
+      drawFlyer(pg, logo, C, brand);
       page.pushOperators(popGraphicsState());
       const L = 3 * mm;
       for (const [cx, cy, dx, dy] of [[x0, margin, -1, -1], [x0 + fw, margin, 1, -1], [x0, margin + fh, -1, 1], [x0 + fw, margin + fh, 1, 1]]) {
@@ -500,7 +516,7 @@ const MISS_BG = hex('#fde2e2'), MISS = hex('#b91c1c'), OKBG = hex('#e8f5ec'), OK
  * @param d výsledek summaryData() z mail.js
  * @param stage 'pre' | 'final' | 'now' (aktuální přehled stažený správcem)
  */
-export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new Date()) {
+export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new Date(), brandBytes = {}) {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle('Souhrn objednaných obědů');
@@ -511,13 +527,15 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
   const pg = new Pg(pdf.addPage(A4L), f, fb);
   const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' }).format(generatedAt);
   const x = 12 * mm, width = W - 24 * mm;
-  pg.text('Souhrn objednaných obědů', x, H - 16 * mm, 18, { b: true, color: NAVY });
-  pg.text(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně'
+  const brand = await embedBrand(pdf, brandBytes), LB = 20 * mm;   // symetricky: HC vlevo, logo turnaje vpravo
+  drawLogo(pg, brand.hc, x, H - 8 * mm - LB, LB);
+  drawLogo(pg, brand.cup, x + width - LB, H - 8 * mm - LB, LB);
+  pg.center('Souhrn objednaných obědů', W / 2, H - 16 * mm, 18, { b: true, color: NAVY });
+  pg.center(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně'
     : stage === 'now' ? 'Aktuální přehled objednávek – včetně objednávek a změn zadaných správcem'
     : 'Konečný stav po uzávěrce objednávek 12. 12. 2026',
-    x, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : stage === 'now' ? BLUE : OK });
-  pg.text(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku`, x, H - 28 * mm, 9, { color: GREY });
-  pg.right(`Stav k ${stamp}`, x + width, H - 16 * mm, 10, { b: true, color: NAVY });
+    W / 2, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : stage === 'now' ? BLUE : OK });
+  pg.center(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku · stav k ${stamp}`, W / 2, H - 28 * mm, 9, { color: GREY });
 
   // souhrnné boxy
   const by = H - 50 * mm, bh = 16 * mm, gap = 4 * mm, bw = (width - 3 * gap) / 4;

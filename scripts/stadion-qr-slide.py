@@ -109,8 +109,10 @@ def vC():
 # D) Vánoční, inverzní QR (světle modré moduly), červené rohy
 def vD():
     im = Image.new('RGB', (W, H), 'black'); d = ImageDraw.Draw(im)
-    for x, y, r in [(1520, 90, 45), (780, 60, 25), (1010, 915, 26), (560, 915, 20)]:
+    for x, y, r in [(780, 60, 25), (1010, 915, 26), (560, 915, 20)]:
         flake(d, x, y, r, '#1d3b63', 4)
+    cup = Image.open(R + 'loga/turnaj/turnaj-led.png').convert('RGBA'); cup.thumbnail((175, 215), Image.LANCZOS)   # logo turnaje vpravo nahoře
+    im.paste(cup, (W - 40 - cup.width, 18), cup)
     q = 760; qx = 90; qy = (H - q) // 2
     im.paste(qr_img(q, dark='#9fd3ff', light='black').convert('RGB'), (qx, qy))
     g, L = 14, 80

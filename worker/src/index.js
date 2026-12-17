@@ -198,7 +198,7 @@ async function runMail(env, ctx) {
       const attach = async (row) => {
         if (!wantsSummaryPdf(row)) return null;
         const stage = /^Aktuální přehled/.test(row.subject) ? 'now' : /^Průběžný|\[ZKOUŠKA\] Průběžný/.test(row.subject) ? 'pre' : 'final';
-        const bytes = await generateLunchSummaryPdf(await summaryData(q), stage, { regular: fontRegular, bold: fontBold });
+        const bytes = await generateLunchSummaryPdf(await summaryData(q), stage, { regular: fontRegular, bold: fontBold }, new Date(), await loadBrand(env));
         return [{ filename: stage === 'now' ? 'prehled_obedu_aktualni.pdf' : stage === 'pre' ? 'souhrn_obedu_prubezny.pdf' : 'souhrn_obedu_po_uzaverce.pdf', mime: 'application/pdf', data: bytes }];
       };
       await processOutbox(q, env, (msg) => gmailSend(env, q, msg), { attach });
@@ -206,6 +206,17 @@ async function runMail(env, ctx) {
   } catch (e) {
     console.error(JSON.stringify({ msg: 'mail run failed', error: String(e?.message || e) }));
   }
+}
+
+/** Loga do PDF (HC Rytíři Vlašim vlevo, turnaj vpravo) z veřejného webu; v paměti isolate. */
+let brandCache = null;
+async function loadBrand(env) {
+  if (brandCache) return brandCache;
+  const base = `${env.PUBLIC_ORIGIN || 'https://www.vlasimskypohar.cz'}/`;
+  const get = async (u) => { try { const r = await fetch(new URL(u, base), { cf: { cacheTtl: 3600 } }); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch { return null; } };
+  const b = { hc: await get('loga/pdf/hc.png'), cup: await get('loga/pdf/turnaj.png') };
+  if (b.hc && b.cup) brandCache = b;
+  return b;
 }
 
 export default {
@@ -278,7 +289,7 @@ export default {
         let logo = null;
         try { const r = await fetch(new URL('loga/rytiri-vlasim-qr.png', base), { cf: { cacheTtl: 3600 } }); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch { logo = null; }
         const m = await liveModel(db(env));
-        const bytes = await generateFlyer(m, fmt, { regular: fontRegular, bold: fontBold }, logo);
+        const bytes = await generateFlyer(m, fmt, { regular: fontRegular, bold: fontBold }, logo, await loadBrand(env));
         return new Response(bytes, {
           status: 200,
           headers: {
@@ -290,7 +301,8 @@ export default {
       }
       if (url.pathname === '/api/admin/obedy.pdf' && request.method === 'GET') {
         await requireAdmin(request, env);
-        const bytes = await withClient(env, ctx, async (q) => generateLunchSummaryPdf(await summaryData(q), 'now', { regular: fontRegular, bold: fontBold }));
+        const brand = await loadBrand(env);
+        const bytes = await withClient(env, ctx, async (q) => generateLunchSummaryPdf(await summaryData(q), 'now', { regular: fontRegular, bold: fontBold }, new Date(), brand));
         const d = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date());
         return new Response(bytes, {
           status: 200,
@@ -321,7 +333,7 @@ export default {
         });
       }
       if (url.pathname === '/api/report.pdf' && request.method === 'GET') {
-        const r = await reportPdf(db(env), { regular: fontRegular, bold: fontBold });
+        const r = await reportPdf(db(env), { regular: fontRegular, bold: fontBold }, await loadBrand(env));
         if (!r) throw new ApiError(404, 'Zápis turnaje bude k dispozici po potvrzení vítěze finále.');
         return new Response(r.bytes, {
           status: 200,

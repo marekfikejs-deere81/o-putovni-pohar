@@ -34,11 +34,12 @@ class Layout {
     if (cur) lines.push(cur);
     return lines.length ? lines : [''];
   }
-  text(str, { size = 10, bold = false, color = INK, x = M.l, gap = 3, width = this.width } = {}) {
+  text(str, { size = 10, bold = false, color = INK, x = M.l, gap = 3, width = this.width, center = false } = {}) {
     const font = bold ? this.fb : this.f;
     for (const line of this.wrap(str, size, font, width)) {
       this.ensure(size + gap);
-      this.page.drawText(line, { x, y: this.y - size, size, font, color });
+      const lx = center ? x + (width - font.widthOfTextAtSize(line, size)) / 2 : x;
+      this.page.drawText(line, { x: lx, y: this.y - size, size, font, color });
       this.y -= size + gap;
     }
   }
@@ -92,7 +93,7 @@ async function reportData(q) {
   return { m, lots };
 }
 
-export async function generateReport(q, fonts, generatedAt = new Date()) {
+export async function generateReport(q, fonts, generatedAt = new Date(), brandBytes = {}) {
   const { m, lots } = await reportData(q);
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -106,12 +107,24 @@ export async function generateReport(q, fonts, generatedAt = new Date()) {
   const team = (id) => m.teams.find((t) => t.id === id);
   const nm = (id) => team(id)?.name ?? '—';
 
-  // Titul
-  L.text('HC RYTÍŘI VLAŠIM · 2. TŘÍDY', { size: 9, color: MUTED });
-  L.text('Zápis turnaje', { size: 24, bold: true, gap: 6 });
-  L.text('Vánoční turnaj 2. tříd o Putovní pohár', { size: 15, bold: true, gap: 4 });
-  L.text('pondělí 28. 12. 2026 · Zimní stadion Vlašim', { size: 11, color: MUTED });
-  L.space(8);
+  // Titul – symetricky: vlevo HC Rytíři Vlašim, vpravo logo turnaje, nadpis uprostřed
+  const LB = 64, top = L.y;
+  const logo = async (bytes, x) => {
+    try {
+      if (!bytes) return;
+      const img = await pdf.embedPng(bytes), sc = Math.min(LB / img.width, LB / img.height);
+      L.page.drawImage(img, { x: x + (LB - img.width * sc) / 2, y: top - LB + (LB - img.height * sc) / 2, width: img.width * sc, height: img.height * sc });
+    } catch { /* bez loga */ }
+  };
+  await logo(brandBytes.hc, M.l);
+  await logo(brandBytes.cup, M.l + L.width - LB);
+  const tw = { center: true, x: M.l + LB + 8, width: L.width - 2 * (LB + 8) };
+  L.text('HC RYTÍŘI VLAŠIM · 2. TŘÍDY', { size: 9, color: MUTED, ...tw });
+  L.text('Zápis turnaje', { size: 24, bold: true, gap: 6, ...tw });
+  L.text('Vánoční turnaj 2. tříd o Putovní pohár', { size: 13, bold: true, gap: 4, ...tw });
+  L.text('pondělí 28. 12. 2026 · Zimní stadion Vlašim', { size: 10, color: MUTED, ...tw });
+  L.y = Math.min(L.y, top - LB);
+  L.space(10);
 
   // Konečné pořadí hned na začátek (rychlý přehled), detail dál
   const final = [];
@@ -205,12 +218,12 @@ export async function generateReport(q, fonts, generatedAt = new Date()) {
 }
 
 /** Veřejný soubor: jen po potvrzení vítěze finále; jedna verze na revizi výsledků (cache v DB). */
-export async function reportPdf(q, fonts) {
+export async function reportPdf(q, fonts, brandBytes = {}) {
   const m = await model(q);
   if (!m.finalDone) return null;
   const [hit] = await q(`SELECT encode(bytes, 'base64') AS b64 FROM report_pdf WHERE revision = $1`, [m.revision]);
   if (hit) return { bytes: Uint8Array.from(atob(hit.b64), (c) => c.charCodeAt(0)), revision: m.revision };
-  const r = await generateReport(q, fonts);
+  const r = await generateReport(q, fonts, new Date(), brandBytes);
   let bin = '';
   for (let i = 0; i < r.bytes.length; i += 0x8000) bin += String.fromCharCode(...r.bytes.subarray(i, i + 0x8000));
   await q(`INSERT INTO report_pdf (revision, bytes) VALUES ($1, decode($2, 'base64')) ON CONFLICT (revision) DO NOTHING`, [r.revision, btoa(bin)]);
