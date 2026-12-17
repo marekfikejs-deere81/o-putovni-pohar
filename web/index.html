@@ -85,11 +85,13 @@ em.hraje{display:block;font:700 10px system-ui;color:#07543c;font-style:normal;l
 .fixture .teams{display:flex;flex-direction:column;gap:3px;margin-top:3px}
 .fixture .side{display:flex;align-items:center;gap:8px;font-weight:650}
 .fixture .side img{width:26px;height:28px;object-fit:contain}
-.stv{display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:4px 12px 4px 5px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.06em;text-decoration:none;line-height:1;min-height:32px;border:1px solid #c9d3dc;background:#eef1f4;color:#7a8794}
-.stv img{width:22px;height:24px;object-fit:contain}
+.fixture .trow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.stv{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 8px;border-radius:12px;font-weight:850;font-size:14px;letter-spacing:.04em;text-decoration:none;line-height:1;min-height:44px;width:118px;border:1.5px solid #c9d3dc;background:#eef1f4;color:#7a8794;box-sizing:border-box}
+.stv img{width:26px;height:28px;object-fit:contain}
+@media(max-width:379px){.stv{width:100px;padding:7px 5px;font-size:12px;gap:5px}.stv img{width:22px;height:24px}}
 .stv.live{background:#0f2a47;border-color:#0f2a47;color:#fff}
 .stv.rec{background:#fff;border-color:#0f2a47;color:#0f2a47}
-.stv .dot{width:9px;height:9px;border-radius:50%;background:#e30d1f;box-shadow:0 0 0 0 rgba(227,13,31,.7);animation:stvpulse 1.6s ease-out infinite}
+.stv .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#e30d1f;box-shadow:0 0 0 0 rgba(227,13,31,.7);animation:stvpulse 1.6s ease-out infinite}
 @keyframes stvpulse{0%{box-shadow:0 0 0 0 rgba(227,13,31,.65);opacity:1}70%{box-shadow:0 0 0 7px rgba(227,13,31,0);opacity:.75}100%{box-shadow:0 0 0 0 rgba(227,13,31,0);opacity:1}}
 @media (prefers-reduced-motion:reduce){.stv .dot{animation:none}}
 .fixture .side .sc{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;min-width:2ch;text-align:right}
@@ -320,7 +322,7 @@ function fixture(id) {
   };
   return `<div class="fixture${isLive(m) ? ' live' : ''}" onclick="openMatch(${m.id})" role="button" tabindex="0">
     <small>Plocha ${m.rink} ${RINK[m.rink]} · ${m.place ? `O ${m.place}. místo` : `Skupina ${m.rink}`} · ${status(m)}</small>
-    <div class="teams">${side('home', 0)}${side('away', 1)}</div>${isLive(m) ? '<em class="hraje">HRAJE SE</em>' : ''}${streamBtn(m)}</div>`;
+    <div class="trow"><div class="teams">${side('home', 0)}${side('away', 1)}</div>${streamBtn(m)}</div>${isLive(m) ? '<em class="hraje">HRAJE SE</em>' : ''}</div>`;
 }
 // Přenos CzechIceHockey.tv: před zápasem šedé PŘENOS, během zápasu LIVE s pulzující tečkou, po zápase ZÁZNAM (je-li odkaz).
 let STREAMS = { vychozi: 'https://www.czechicehockey.tv/cs/club/hc-rytiri-vlasim/Turnaje', zapasy: {}, zaznamy: {} };
