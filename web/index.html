@@ -85,13 +85,13 @@ em.hraje{display:block;font:700 10px system-ui;color:#07543c;font-style:normal;l
 .fixture .teams{display:flex;flex-direction:column;gap:3px;margin-top:3px}
 .fixture .side{display:flex;align-items:center;gap:8px;font-weight:650}
 .fixture .side img{width:26px;height:28px;object-fit:contain}
-.fixture .trow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
-.stv{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 8px;border-radius:12px;font-weight:850;font-size:14px;letter-spacing:.04em;text-decoration:none;line-height:1;min-height:44px;width:118px;border:1.5px solid #c9d3dc;background:#eef1f4;color:#7a8794;box-sizing:border-box}
-.stv img{width:26px;height:28px;object-fit:contain}
-@media(max-width:379px){.stv{width:100px;padding:7px 5px;font-size:12px;gap:5px}.stv img{width:22px;height:24px}}
+.fixture .trow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.stv{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 5px;border-radius:9px;font-weight:850;font-size:10.5px;letter-spacing:.03em;text-decoration:none;line-height:1;min-height:34px;width:80px;border:1.5px solid #c9d3dc;background:#eef1f4;color:#7a8794;box-sizing:border-box}
+.stv img{width:18px;height:20px;object-fit:contain}
 .stv.live{background:#0f2a47;border-color:#0f2a47;color:#fff}
 .stv.rec{background:#fff;border-color:#0f2a47;color:#0f2a47}
-.stv .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#e30d1f;box-shadow:0 0 0 0 rgba(227,13,31,.7);animation:stvpulse 1.6s ease-out infinite}
+.stv .dot{flex:none;width:6px;height:6px;border-radius:50%;background:#e30d1f;box-shadow:0 0 0 0 rgba(227,13,31,.7);animation:stvpulse 1.6s ease-out infinite}
+@media(max-width:400px){.stv{width:40px;min-height:34px;padding:4px}.stv .lbl{display:none}.stv img{width:20px;height:22px}.stv .dot{position:absolute;top:4px;right:4px}}
 @keyframes stvpulse{0%{box-shadow:0 0 0 0 rgba(227,13,31,.65);opacity:1}70%{box-shadow:0 0 0 7px rgba(227,13,31,0);opacity:.75}100%{box-shadow:0 0 0 0 rgba(227,13,31,0);opacity:1}}
 @media (prefers-reduced-motion:reduce){.stv .dot{animation:none}}
 .fixture .side .sc{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;min-width:2ch;text-align:right}
@@ -333,10 +333,10 @@ function streamBtn(m) {
   const live = isLive(m);
   const url = (ended && !live ? STREAMS.zaznamy?.[m.id] : null) || STREAMS.zapasy?.[m.id] || STREAMS.vychozi;
   if (!url || !/^https:\/\//.test(url)) return '';
-  const a = (cls, inner, label) => `<a class="stv${cls}" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${label}">${inner}</a>`;
-  if (live) return a(' live', '<img src="loga/prenos-ikona.png" alt="">LIVE<span class="dot" aria-hidden="true"></span>', 'Živý přenos utkání na CzechIceHockey.tv');
-  if (ended) return a(' rec', '<img src="loga/prenos-ikona.png" alt="">ZÁZNAM', 'Záznam utkání na CzechIceHockey.tv');
-  return a('', '<img src="loga/prenos-ikona-seda.png" alt="">PŘENOS', 'Přenos utkání na CzechIceHockey.tv');
+  const a = (cls, inner, label) => `<a class="stv${cls}" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${label}" title="${label}">${inner}</a>`;
+  if (live) return a(' live', '<img src="loga/prenos-ikona.png" alt=""><span class="lbl">LIVE</span><span class="dot" aria-hidden="true"></span>', 'Živý přenos utkání na CzechIceHockey.tv');
+  if (ended) return a(' rec', '<img src="loga/prenos-ikona.png" alt=""><span class="lbl">ZÁZNAM</span>', 'Záznam utkání na CzechIceHockey.tv');
+  return a('', '<img src="loga/prenos-ikona-seda.png" alt=""><span class="lbl">PŘENOS</span>', 'Přenos utkání na CzechIceHockey.tv');
 }
 // Stažení rozpisu / obědových oken – stejný kód a stejná data (/api/public) jako v Adminu.
 function exportBox(kind, title) {
