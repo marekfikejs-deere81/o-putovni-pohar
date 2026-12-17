@@ -154,3 +154,20 @@ test('MIME: UTF-8 předmět i tělo, Cc; šifrování tokenu tam a zpět', async
   assert.equal(await decrypt(key, enc), '1//refresh-token');
   await assert.rejects(decrypt('y'.repeat(48), enc));
 });
+
+test('Správce pošle aktuální přehled obědů Martinu Kakosovi – fronta s PDF přílohou', async () => {
+  const { queueSummaryNow, wantsSummaryPdf } = await import('../worker/src/mail.js');
+  const { PGlite } = await import('@electric-sql/pglite');
+  const { migrate, seed } = await import('../db/apply.mjs');
+  const db = new PGlite();
+  const exec = (sql, params) => (params ? db.query(sql, params) : db.exec(sql).then((r) => r.at(-1) || { rows: [] }));
+  await migrate(exec, () => {}); await seed(exec, () => {});
+  const q = async (sql, params = []) => (await db.query(sql, params)).rows;
+  const r = await queueSummaryNow(q, 'admin:m');
+  assert.equal(r.to, 'martin.kakos@email.cz');
+  const [m] = await q(`SELECT kind, dedupe_key, to_addr, subject, body_text FROM mail_outbox ORDER BY id DESC LIMIT 1`);
+  assert.equal(m.kind, 'lunch_summary');
+  assert.match(m.subject, /^Aktuální přehled obědů/);
+  assert.match(m.body_text, /aktuální přehled objednaných obědů/);
+  assert.ok(wantsSummaryPdf(m));
+});

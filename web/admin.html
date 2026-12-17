@@ -236,6 +236,14 @@ const tabsHtml = () => `<div class="tabs">${TABS.map(([k, n]) => `<button data-t
 const ctx = { call: (...a) => call(...a), download: (...a) => download(...a), api: () => api, tabs: () => tabsHtml(), esc, fmt, czk, flash: (t, m) => { flash = { t, m }; }, head: () => headHtml() };
 const headHtml = () => `${banner()}${tabsHtml()}`;
 function wireTabs() {}
+document.addEventListener('click', async (e) => {   // aktuální přehled obědů e-mailem Martinu Kakosovi
+  const b = e.target.closest('#ob-send'); if (!b || b.disabled) return;
+  if (!confirm('Poslat aktuální přehled objednaných obědů (PDF v příloze) na martin.kakos@email.cz?')) return;
+  const label = b.textContent; b.disabled = true; b.textContent = 'Odesílám…';
+  try { await call('POST', '/api/admin/obedy/odeslat', {}); b.textContent = 'Zařazeno k odeslání ✓ (stav v záložce Pošta)'; setTimeout(() => { b.textContent = label; }, 4000); }
+  catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+  b.disabled = false;
+});
 document.addEventListener('click', async (e) => {   // aktuální přehled objednaných obědů → PDF
   const b = e.target.closest('#ob-pdf'); if (!b || b.disabled) return;
   const label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
@@ -305,7 +313,8 @@ async function renderAdmin() {
     ${tabsHtml()}
     <section class="card"><h2>Objednávky obědů</h2>
       <div class="muted">Cena: hráč ${czk(prices.player)}, realizační tým ${czk(prices.staff)}. Uzávěrka pro týmy 12. 12. 2026 ve 24:00. Ty můžeš měnit kdykoli – každá změna jde do historie a odejde nové potvrzení.</div>
-      <div style="margin:10px 0"><button class="btn secondary" type="button" id="ob-pdf">Stáhnout aktuální přehled obědů (PDF)</button></div>
+      <div style="margin:10px 0"><button class="btn secondary" type="button" id="ob-pdf">Stáhnout aktuální přehled obědů (PDF)</button>
+        <button class="btn secondary" type="button" id="ob-send" style="margin-left:6px">Poslat přehled (PDF) Martinu Kakosovi</button></div>
       <div class="orders-wrap"><table class="orders">
         <thead><tr><th>Tým</th><th class="num">Hráči</th><th class="num">RT</th><th class="num">Cena</th><th class="hide-m">E-mail</th><th>Stav</th><th></th></tr></thead>
         <tbody>${rows.map((r) => {

@@ -91,10 +91,13 @@ export async function buildSummary(q, stage = 'final') {
   const d = await summaryData(q);
   const { t } = d;
   const pre = stage === 'pre';
+  const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
   const lines = [
     'Dobrý den,',
     '',
-    pre
+    stage === 'now'
+      ? `posíláme aktuální přehled objednaných obědů na ${t.name} (pondělí 28. 12. 2026) – stav k ${stamp}, včetně objednávek a změn zadaných správcem.`
+      : pre
       ? `posíláme průběžný souhrn objednaných obědů na ${t.name} (pondělí 28. 12. 2026). Objednávky jsou otevřené do 12. 12. 2026 včetně.`
       : `posíláme souhrn objednaných obědů na ${t.name} (pondělí 28. 12. 2026) po uzávěrce 12. 12. 2026.`,
     `Menu: ${t.menu} · hráč ${czk(t.pp)}, realizační tým ${czk(t.ps)}.`,
@@ -115,7 +118,9 @@ export async function buildSummary(q, stage = 'final') {
     '',
     'HC Rytíři Vlašim',
   ];
-  const subject = pre
+  const subject = stage === 'now'
+    ? `Aktuální přehled obědů – ${t.name} – ${d.P + d.S} porcí`
+    : pre
     ? `Průběžný souhrn obědů – ${t.name} – objednalo ${d.ordered} z ${d.teams.length}`
     : `Souhrn obědů – ${t.name} – ${d.P + d.S} porcí`;
   return { subject, body: lines.join('\n') };
@@ -146,6 +151,15 @@ export async function maybeQueueSummary(q, env, now = new Date()) {
     [key, ORGANIZER_CC, s.subject, s.body],
   );
   return ins.length > 0;
+}
+
+/** Správce ručně pošle Martinu Kakosovi aktuální přehled obědů (PDF se přiloží při odeslání). */
+export async function queueSummaryNow(q, actor) {
+  const s = await buildSummary(q, 'now');
+  const key = `summary-now:${TOURNAMENT_ID}:${Date.now()}`;
+  await q(`INSERT INTO mail_outbox (kind, dedupe_key, to_addr, subject, body_text) VALUES ('lunch_summary', $1, $2, $3, $4)`, [key, ORGANIZER_CC, s.subject, s.body]);
+  await q(`INSERT INTO audit_log (actor, action, after) VALUES ($1, 'lunch_summary.send_now', $2)`, [actor, JSON.stringify({ to: ORGANIZER_CC, subject: s.subject })]);
+  return { to: ORGANIZER_CC, subject: s.subject };
 }
 
 /** Má zpráva dostat PDF přílohu se souhrnem obědů? */
