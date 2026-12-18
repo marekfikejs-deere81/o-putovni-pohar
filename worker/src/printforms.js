@@ -530,18 +530,21 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
   const pg = new Pg(pdf.addPage(A4L), f, fb);
   const stamp = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' }).format(generatedAt);
   const x = 12 * mm, width = W - 24 * mm;
-  const brand = await embedBrand(pdf, brandBytes), LB = 20 * mm;   // symetricky: HC vlevo, logo turnaje vpravo
-  drawLogo(pg, brand.hc, x, H - 8 * mm - LB, LB);
-  drawLogo(pg, brand.cup, x + width - LB, H - 8 * mm - LB, LB);
-  pg.center('Souhrn objednaných obědů', W / 2, H - 16 * mm, 18, { b: true, color: NAVY });
+  // Vše na jednu stranu A4: s časy obědů kompaktnější hlavička, boxy i řádky.
+  const one = (d.schedule || []).length > 0;
+  const K = one ? { lb: 16, t: 14, s: 19.5, i: 24.5, by: 41, bh: 12.5, rowH: 6.0, headH: 6.6, gapT: 5 } : { lb: 20, t: 16, s: 22.5, i: 28, by: 50, bh: 16, rowH: 9.2, headH: 8, gapT: 8 };
+  const brand = await embedBrand(pdf, brandBytes), LB = K.lb * mm;   // symetricky: HC vlevo, logo turnaje vpravo
+  drawLogo(pg, brand.hc, x, H - 7 * mm - LB, LB);
+  drawLogo(pg, brand.cup, x + width - LB, H - 7 * mm - LB, LB);
+  pg.center('Souhrn objednaných obědů', W / 2, H - K.t * mm, one ? 16 : 18, { b: true, color: NAVY });
   pg.center(stage === 'pre' ? 'Průběžný stav – objednávky jsou otevřené do 12. 12. 2026 včetně'
     : stage === 'now' ? 'Aktuální přehled objednávek – včetně objednávek a změn zadaných správcem'
     : 'Konečný stav po uzávěrce objednávek 12. 12. 2026',
-    W / 2, H - 22.5 * mm, 10, { b: true, color: stage === 'pre' ? ORANGE : stage === 'now' ? BLUE : OK });
-  pg.center(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku · stav k ${stamp}`, W / 2, H - 28 * mm, 9, { color: GREY });
+    W / 2, H - K.s * mm, one ? 9.5 : 10, { b: true, color: stage === 'pre' ? ORANGE : stage === 'now' ? BLUE : OK });
+  pg.center(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku · stav k ${stamp}`, W / 2, H - K.i * mm, one ? 8.5 : 9, { color: GREY });
 
   // souhrnné boxy
-  const by = H - 50 * mm, bh = 16 * mm, gap = 4 * mm, bw = (width - 3 * gap) / 4;
+  const by = H - K.by * mm, bh = K.bh * mm, gap = 4 * mm, bw = (width - 3 * gap) / 4;
   const boxes = [
     ['Objednalo', `${d.ordered} z ${d.teams.length}`, d.missing.length ? MISS : OK, d.missing.length ? `${d.missing.length} bez objednávky` : 'všechny týmy'],
     ['Porcí celkem', String(d.P + d.S), NAVY, `hráči ${d.P} + realizační tým ${d.S}`],
@@ -551,17 +554,17 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
   boxes.forEach(([lab, val, col, sub], i) => {
     const bx = x + i * (bw + gap);
     pg.box(bx, by, bw, bh, col, 1.2);
-    pg.text(lab, bx + 3 * mm, by + bh - 4.5 * mm, 8, { color: GREY });
-    pg.text(val, bx + 3 * mm, by + 5.5 * mm, pg.fit(val, 15, true, bw - 6 * mm), { b: true, color: col });
-    pg.right(sub, bx + bw - 3 * mm, by + 1.8 * mm, 6.8, { color: GREY });
+    pg.text(lab, bx + 3 * mm, by + bh - 4 * mm, 7.5, { color: GREY });
+    pg.text(val, bx + 3 * mm, by + (one ? 3.6 : 5.5) * mm, pg.fit(val, one ? 13 : 15, true, bw - 6 * mm), { b: true, color: col });
+    pg.right(sub, bx + bw - 3 * mm, one ? by + bh - 4 * mm : by + 1.8 * mm, 6.8, { color: GREY });
   });
 
   // tabulka
   const cols = [62, 20, 26, 18, 26, 62].map((v) => v * mm);
   cols.push(width - cols.reduce((a, b) => a + b, 0));
   const heads = ['Tým', 'Hráči', 'Realizační tým', 'Porcí', 'Cena', 'E-mail objednatele', 'Poznámka'];
-  let y = by - 8 * mm;
-  const headH = 8 * mm, rowH = 9.2 * mm;
+  let y = by - K.gapT * mm;
+  const headH = K.headH * mm, rowH = K.rowH * mm;
   pg.fill(x, y - headH, width, headH, NAVY);
   let cx = x;
   heads.forEach((h, i) => { const c = i >= 1 && i <= 4; if (c) pg.center(h, cx + cols[i] / 2, y - headH / 2 - 3, 8.5, { b: true, color: WHITE }); else pg.text(h, cx + 2.5 * mm, y - headH / 2 - 3, 8.5, { b: true, color: WHITE }); cx += cols[i]; });
@@ -596,77 +599,72 @@ export async function generateLunchSummaryPdf(d, stage, fonts, generatedAt = new
   });
   for (const hy of hlines) pg.line(x, hy, x + width, hy, GRID, 0.4);
   // součet
-  const th = 10 * mm, yb = y - th, mid = yb + th / 2 - 3.5;
+  const th = (one ? 7.5 : 10) * mm, yb = y - th, mid = yb + th / 2 - 3.5;
   pg.fill(x, yb, width, th, NAVY);
   let c0 = x;
   pg.text('CELKEM ZA TURNAJ', c0 + 2.5 * mm, mid, 10, { b: true, color: WHITE }); c0 += cols[0];
   [String(d.P), String(d.S), String(d.P + d.S), czkPdf(d.total)].forEach((v, j) => { pg.center(v, c0 + cols[1 + j] / 2, mid, 11, { b: true, color: WHITE }); c0 += cols[1 + j]; });
   pg.text(`objednalo ${d.ordered} z ${d.teams.length} · hráči ${czkPdf(d.priceP)} + realizační tým ${czkPdf(d.priceS)}`, c0 + 2.5 * mm, mid, 8.5, { color: WHITE });
-  const tableTop = by - 8 * mm;
+  const tableTop = by - K.gapT * mm;
   pg.box(x, yb, width, tableTop - yb, FRAME, 0.8);
-  y = yb - 7 * mm;
+  y = yb - (one ? 5 : 7) * mm;
   if (d.missing.length) {
     const txt = `Zatím neobjednali (${d.missing.length}): ${d.missing.map((r) => r.label).join(', ')}`;
-    pg.fill(x, y - 3 * mm, width, 8 * mm, MISS_BG);
-    pg.text(txt, x + 3 * mm, y, pg.fit(txt, 10, true, width - 6 * mm), { b: true, color: MISS });
-    y -= 9 * mm;
+    pg.fill(x, y - 2.5 * mm, width, (one ? 6.5 : 8) * mm, MISS_BG);
+    pg.text(txt, x + 3 * mm, y, pg.fit(txt, one ? 9 : 10, true, width - 6 * mm), { b: true, color: MISS });
+    y -= (one ? 6.5 : 9) * mm;
   }
-  if (d.t.menu) pg.text(`Menu: ${d.t.menu}`, x, y, 8.5, { color: GREY });
-  pg.text('HC Rytíři Vlašim · www.vlasimskypohar.cz', x, 7 * mm, 7, { color: GREY });
-  pg.right(`Vytvořeno ${stamp}`, x + width, 7 * mm, 7, { color: GREY });
-  if (d.schedule?.length) lunchTimesPage(pdf, f, fb, brand, d, stamp);
+  if (d.t.menu) { pg.text(`Menu: ${d.t.menu}`, x, y, one ? 8 : 8.5, { color: GREY }); y -= 4 * mm; }
+  pg.text('HC Rytíři Vlašim · www.vlasimskypohar.cz', x, 6 * mm, 7, { color: GREY });
+  pg.right(`Vytvořeno ${stamp}`, x + width, 6 * mm, 7, { color: GREY });
+  if (one) {
+    // časy obědů na stejné straně; kdyby se nevešly (víc oken), dostanou vlastní stranu
+    const rows = d.schedule.reduce((a, w) => a + w.teams.length, 0);
+    const rh = Math.min(5.6 * mm, (y - 2 * mm - 10 * mm - 12.5 * mm) / rows);
+    if (rh >= 4.6 * mm) lunchTimesTable(pg, d, x, width, y - 2 * mm, rh);
+    else { const p2 = new Pg(pdf.addPage(A4L), f, fb); p2.center('Časy obědů podle týmů', W / 2, H - 14 * mm, 16, { b: true, color: NAVY }); lunchTimesTable(p2, d, x, width, H - 22 * mm, 9 * mm); }
+  }
   return pdf.save();
 }
 
-/** Strana 2 souhrnu: kdy jde který tým na oběd (týmy jdoucí spolu pod sebou), konec posledního zápasu před obědem, začátek dalšího po obědě. */
-function lunchTimesPage(pdf, f, fb, brand, d, stamp) {
-  const [W, H] = A4L;
-  const pg = new Pg(pdf.addPage(A4L), f, fb);
-  const x = 12 * mm, width = W - 24 * mm, LB = 20 * mm;
-  drawLogo(pg, brand.hc, x, H - 8 * mm - LB, LB);
-  drawLogo(pg, brand.cup, x + width - LB, H - 8 * mm - LB, LB);
-  pg.center('Časy obědů podle týmů', W / 2, H - 16 * mm, 18, { b: true, color: NAVY });
-  const st = 'Týmy, které jdou na oběd spolu, jsou pod sebou · konec zápasu před obědem a začátek dalšího zápasu';
-  pg.center(st, W / 2, H - 22.5 * mm, pg.fit(st, 9.5, true, width - 2 * (LB + 6 * mm)), { b: true, color: BLUE });
-  pg.center(`${d.t.name} · pondělí 28. 12. 2026 · Restaurace Na zimáku · stav k ${stamp}`, W / 2, H - 28 * mm, 9, { color: GREY });
-  const cols = [36 * mm, 58 * mm, 90 * mm, 89 * mm];
-  const head = ['Oběd', 'Tým', 'Poslední zápas před obědem', 'Další zápas po obědě'];
-  let y = H - 36 * mm;
-  const hh = 9 * mm;
+/** Časy obědů: týmy jdoucí spolu pod sebou, konec posledního zápasu před obědem, začátek dalšího po obědě. */
+function lunchTimesTable(pg, d, x, width, top0, rowH) {
+  pg.text('Časy obědů podle týmů', x, top0 - 4 * mm, 11, { b: true, color: NAVY });
+  pg.right('týmy, které jdou spolu, jsou pod sebou', x + width, top0 - 4 * mm, 8, { color: GREY });
+  const cols = [30 * mm, 60 * mm, 92 * mm, 91 * mm];
+  const head = ['Oběd', 'Tým', 'Poslední zápas před obědem – konec', 'Další zápas po obědě – začátek'];
+  const hh = 6.5 * mm;
+  let y = top0 - 6 * mm;
   pg.fill(x, y - hh, width, hh, NAVY);
   let cx = x;
-  head.forEach((t, i) => { pg.text(t, cx + 2.5 * mm, y - hh / 2 - 3.2, 9.5, { b: true, color: WHITE }); cx += cols[i]; });
-  y -= hh;
-  const rowH = 11 * mm;
-  const top = y;
+  head.forEach((t, i) => { pg.text(t, cx + 2.5 * mm, y - hh / 2 - 2.8, 8.5, { b: true, color: WHITE }); cx += cols[i]; });
+  const top = y; y -= hh;
+  const fs = rowH < 7 * mm ? 8.5 : 10;
   d.schedule.forEach((w, wi) => {
     const bh = rowH * w.teams.length;
     if (wi % 2) pg.fill(x, y - bh, width, bh, hex('#f4f7fb'));
-    const mid = y - bh / 2;
-    pg.text(w.time, x + 2.5 * mm, mid - 4, pg.fit(w.time, 12.5, true, cols[0] - 5 * mm), { b: true, color: NAVY });
+    pg.text(w.time, x + 2.5 * mm, y - bh / 2 - 3.6, pg.fit(w.time, 11, true, cols[0] - 5 * mm), { b: true, color: NAVY });
     w.teams.forEach((t, i) => {
-      const yb = y - rowH * (i + 1), m2 = yb + rowH / 2;
+      const yb = y - rowH * (i + 1), m2 = yb + rowH / 2 - 3;
       let c = x + cols[0];
-      pg.text(t.name, c + 2.5 * mm, m2 - 3.5, pg.fit(t.name, 10.5, true, cols[1] - 5 * mm), { b: true, color: BLACK });
+      pg.text(t.name, c + 2.5 * mm, m2, pg.fit(t.name, fs + 0.5, true, cols[1] - 5 * mm), { b: true, color: BLACK });
       c += cols[1];
       const cell = (g, label, gapTxt) => {
-        if (!g) { pg.text('—', c + 2.5 * mm, m2 - 3.5, 10, { color: GREY }); return; }
-        pg.text(label, c + 2.5 * mm, m2 + 0.6 * mm, 11, { b: true, color: NAVY });
-        const sub = [g.opp ? `soupeř ${g.opp}` : '', g.rink, gapTxt].filter(Boolean).join(' · ');
-        pg.text(sub, c + 2.5 * mm, m2 - 4.4 * mm, pg.fit(sub, 8, false, cols[2] - 5 * mm), { color: TXT });
+        if (!g) { pg.text('—', c + 2.5 * mm, m2, fs, { color: GREY }); return; }
+        pg.text(label, c + 2.5 * mm, m2, fs + 0.5, { b: true, color: NAVY });
+        const lw = pg.fit(label, fs + 0.5, true, 100 * mm) && 0;
+        const sub = [g.opp ? `· ${g.opp}` : '', g.rink, gapTxt].filter(Boolean).join(' · ');
+        pg.text(sub, c + 2.5 * mm + 13.5 * mm + lw, m2, pg.fit(sub, fs - 1, false, cols[2] - 18.5 * mm), { color: TXT });
       };
-      cell(t.before, t.before ? `končí ${t.before.end}` : '', t.before ? `${t.before.gap} min před obědem` : '');
+      cell(t.before, t.before?.end, t.before ? `${t.before.gap} min před obědem` : '');
       c += cols[2];
-      cell(t.after, t.after ? `začíná ${t.after.start}` : '', t.after ? `${t.after.gap} min po obědě` : '');
-      if (i) pg.line(x + cols[0], yb + rowH, x + width, yb + rowH, GRID, 0.4);
+      cell(t.after, t.after?.start, t.after ? `${t.after.gap} min po obědě` : '');
+      if (i) pg.line(x + cols[0], yb + rowH, x + width, yb + rowH, GRID, 0.3);
     });
     y -= bh;
-    pg.line(x, y, x + width, y, FRAME, 0.8);
+    pg.line(x, y, x + width, y, FRAME, 0.6);
   });
   let vx = x;
-  cols.slice(0, -1).forEach((w) => { vx += w; pg.line(vx, y, vx, top, GRID, 0.4); });
-  pg.box(x, y, width, top + hh - y, FRAME, 0.8);
-  pg.text('Časy oken podle aktuálního rozpisu v Adminu. Při změně rozpisu stáhni nový přehled.', x, y - 6 * mm, 8.5, { color: GREY });
-  pg.text('HC Rytíři Vlašim · www.vlasimskypohar.cz', x, 7 * mm, 7, { color: GREY });
-  pg.right(`Vytvořeno ${stamp}`, x + width, 7 * mm, 7, { color: GREY });
+  cols.slice(0, -1).forEach((w) => { vx += w; pg.line(vx, y, vx, top - hh, GRID, 0.3); });
+  pg.box(x, y, width, top - y, FRAME, 0.8);
 }
