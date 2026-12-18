@@ -1,6 +1,6 @@
 {
   "_poznamka": "Odkazy na přenosy CzechIceHockey.tv. 'vychozi' platí pro všechna utkání; až budou odkazy jednotlivých duelů, doplň je do 'zapasy' podle čísla utkání (id), např. \"12\": \"https://…\". 'zaznamy' = odkazy na záznam po zápase (jinak se použije odkaz utkání / výchozí).",
-  "vychozi": "https://www.czechicehockey.tv/cs/club/hc-rytiri-vlasim/Turnaje",
+  "vychozi": "https://www.czechicehockey.tv/cs/game/6b25110fc0d2f025662052ad",
   "zapasy": {},
   "zaznamy": {}
 }

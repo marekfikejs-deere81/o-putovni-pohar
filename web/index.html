@@ -325,7 +325,7 @@ function fixture(id) {
     <div class="trow"><div class="teams">${side('home', 0)}${side('away', 1)}</div>${streamBtn(m)}</div>${isLive(m) ? '<em class="hraje">HRAJE SE</em>' : ''}</div>`;
 }
 // Přenos CzechIceHockey.tv: před zápasem šedé PŘENOS, během zápasu LIVE s pulzující tečkou, po zápase ZÁZNAM (je-li odkaz).
-let STREAMS = { vychozi: 'https://www.czechicehockey.tv/cs/club/hc-rytiri-vlasim/Turnaje', zapasy: {}, zaznamy: {} };
+let STREAMS = { vychozi: 'https://www.czechicehockey.tv/cs/game/6b25110fc0d2f025662052ad', zapasy: {}, zaznamy: {} };
 fetch('data/prenosy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.vychozi) { STREAMS = { zapasy: {}, zaznamy: {}, ...j }; if (page === 'program') render(); } }).catch(() => {});
 function streamBtn(m) {
   const b = blockOf(m), now = pragueNow();
@@ -436,7 +436,7 @@ function pageRodice() {
   return `<h2>Pro rodiče</h2><h3>Fotogalerie turnaje</h3>
     <p class="note">Fotogalerie bude aktivní a doplněná po turnaji.</p>
     <h3>Živé přenosy</h3>
-    <a class="stream" href="https://www.czechicehockey.tv/cs/club/hc-rytiri-vlasim/Turnaje" target="_blank" rel="noopener">
+    <a class="stream" href="https://www.czechicehockey.tv/cs/game/6b25110fc0d2f025662052ad" target="_blank" rel="noopener">
       <img src="loga/partneri/czechicehockey-tv.jpg" alt="CzechIceHockey.tv" width="640" height="182">
       <span>Všechny zápasy živě na <b>czechicehockey.tv</b>.<br><u>Sledovat přenosy</u></span></a>
     <p class="closed">V době výdeje obědů pro hráče a realizační týmy bude mít restaurace na zimním stadionu výrazně sníženou kapacitu pro veřejnost. V tu dobu doporučujeme využít ke stravování restaurace uvedené níže.</p>
