@@ -18,10 +18,10 @@ test('Sponzoři: přidání, úprava, pořadí, verze pro obrazovku, odebrání'
   const q = await setup();
   // migrace 019 vloží 10 sponzorů turnaje i s verzí pro LED
   const seeded = (await model(q)).sponsors;
-  assert.equal(seeded.length, 11);
+  assert.equal(seeded.length, 13);
   assert.equal(seeded[0].name, 'Město Vlašim');
   assert.ok(seeded.every((x) => x.led && /k=stadion/.test(x.stadiumLogo)));
-  assert.equal(seeded.filter((x) => x.url).length, 10);
+  assert.equal(seeded.filter((x) => x.url).length, 11);
   assert.equal(seeded[0].url, 'https://www.mesto-vlasim.cz/');
   await q('DELETE FROM sponsor');
   assert.deepEqual((await model(q)).sponsors, []);
