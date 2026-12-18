@@ -329,8 +329,9 @@ let STREAMS = { vychozi: 'https://www.czechicehockey.tv/cs/game/6b25110fc0d2f025
 fetch('data/prenosy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.vychozi) { STREAMS = { zapasy: {}, zaznamy: {}, ...j }; if (page === 'program') render(); } }).catch(() => {});
 function streamBtn(m) {
   const b = blockOf(m), now = pragueNow();
-  const ended = m.periods.length === 2 || now.date > DAY || (now.date === DAY && b && now.minute >= b.to);
-  const live = isLive(m);
+  // čistě podle časového rozpisu: LIVE po celou dobu bloku utkání (i když už je výsledek zapsaný), potom ZÁZNAM
+  const live = Boolean(currentBlock()?.games.includes(m.id));
+  const ended = !live && (now.date > DAY || (now.date === DAY && b && now.minute >= b.to));
   const url = (ended && !live ? STREAMS.zaznamy?.[m.id] : null) || STREAMS.zapasy?.[m.id] || STREAMS.vychozi;
   if (!url || !/^https:\/\//.test(url)) return '';
   const a = (cls, inner, label) => `<a class="stv${cls}" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="${label}" title="${label}">${inner}</a>`;
