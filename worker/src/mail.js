@@ -2,6 +2,8 @@
 import { MailError } from './gmail.js';
 import { czk, ORGANIZER_CC } from '../../shared/orders.js';
 import { withTx, TOURNAMENT_ID } from './orders.js';
+import { model as liveModel } from './results.js';
+import { lunchSchedule } from '../../shared/lunch-schedule.js';
 
 export const SENDER = 'marek.fikejs@gmail.com';
 export const SENDER_NAME = 'HC Rytíři Vlašim – O putovní pohár';
@@ -83,7 +85,9 @@ export async function summaryData(q) {
   const ordered = teams.filter((x) => x.ordered);
   const P = ordered.reduce((a, r) => a + r.players, 0);
   const S = ordered.reduce((a, r) => a + r.staff, 0);
-  return { t, teams, ordered: ordered.length, missing: teams.filter((x) => !x.ordered), P, S, priceP: P * t.pp, priceS: S * t.ps, total: P * t.pp + S * t.ps };
+  let schedule = [];
+  try { schedule = lunchSchedule(await liveModel(q)); } catch { schedule = []; }   // časy obědů po týmech (bez nich souhrn projde)
+  return { t, teams, ordered: ordered.length, missing: teams.filter((x) => !x.ordered), P, S, priceP: P * t.pp, priceS: S * t.ps, total: P * t.pp + S * t.ps, schedule };
 }
 
 /** Text souhrnu. stage: 'pre' = průběžný před uzávěrkou (10. 12.), 'final' = po uzávěrce (13. 12.). */
@@ -116,6 +120,10 @@ export async function buildSummary(q, stage = 'final') {
     `CELKEM PORCÍ: ${d.P + d.S}`,
     `CELKOVÁ CENA: ${czk(d.total)} (hráči ${czk(d.priceP)} + realizační tým ${czk(d.priceS)})`,
     '',
+    ...(d.schedule?.length ? ['Časy obědů (týmy, které jdou spolu):', ...d.schedule.flatMap((w) => [
+      `${w.time}`,
+      ...w.teams.map((x) => `    • ${x.name} – poslední zápas před obědem ${x.before ? `končí ${x.before.end}` : '—'}, další zápas ${x.after ? `v ${x.after.start}` : '—'}`),
+    ]), ''] : []),
     'HC Rytíři Vlašim',
   ];
   const subject = stage === 'now'
