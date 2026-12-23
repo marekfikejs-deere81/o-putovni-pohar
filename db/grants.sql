@@ -16,6 +16,9 @@ BEGIN
   IF to_regclass('public.result_change') IS NOT NULL THEN
     REVOKE UPDATE, DELETE ON result_change FROM app_runtime;
   END IF;
+  IF to_regprocedure('public.smazat_emaily_objednavek()') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION smazat_emaily_objednavek() TO app_runtime;
+  END IF;
   -- Turnaj ani evidence migrací se z aplikace nemažou.
   REVOKE INSERT, DELETE ON tournament FROM app_runtime;
   REVOKE ALL ON schema_migrations FROM app_runtime;

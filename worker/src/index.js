@@ -240,6 +240,8 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runMail(env, ctx));
     ctx.waitUntil((async () => cleanStats(db(env)))().catch(() => {}));
+    // Od 31. 3. 2027 smaže e-maily objednatelů obědů (datum hlídá sama databáze, migrace 036).
+    ctx.waitUntil((async () => db(env)('SELECT smazat_emaily_objednavek()'))().catch((e) => console.error(JSON.stringify({ msg: 'email purge failed', error: String(e?.message || e) }))));
   },
 
   async fetch(request, env, ctx) {

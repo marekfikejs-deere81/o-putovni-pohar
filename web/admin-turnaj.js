@@ -380,7 +380,7 @@ const ACTION = {
   'period.confirm': 'Potvrzen poločas', 'period.correct': 'Opraven poločas', 'period.delete': 'Smazán poločas', 'shootout.set': 'Nájezdy',
   'lot.set': 'Los', 'lot.clear': 'Los zrušen', 'manual_order.set': 'Ruční pořadí', 'schedule.shift': 'Posun rozpisu', 'team.update': 'Úprava týmu',
   'tip.add': 'Přidán tip', 'tip.update': 'Upraven tip', 'tip.move': 'Změna pořadí tipů', 'tip.delete': 'Odebrán tip', 'propozice_pdf.upload': 'Nahráno PDF propozic', 'propozice_pdf.delete': 'Odebráno PDF propozic', 'lunch.settings': 'Cena a menu obědu', 'stadium.slides': 'Délky snímků stadionu', 'sponsor.add': 'Přidán sponzor', 'sponsor.update': 'Upraven sponzor', 'sponsor.logo': 'Nové logo sponzora', 'sponsor.stadium_logo': 'Logo sponzora pro obrazovku', 'sponsor.move': 'Změna pořadí sponzorů', 'sponsor.delete': 'Odebrán sponzor', 'lunch_order.save': 'Objednávka obědů', 'team_access.generate': 'Nové odkazy týmů',
-  'gmail.paired': 'Spárován Gmail', 'mail.retry': 'Znovu odeslat e-mail', 'mail.mark-sent': 'E-mail potvrzen ručně', 'admin_user.add': 'Přidán správce',
+  'gmail.paired': 'Spárován Gmail', 'mail.retry': 'Znovu odeslat e-mail', 'mail.mark-sent': 'E-mail potvrzen ručně', 'admin_user.add': 'Přidán správce', 'emails.purged': 'Smazány e-maily z objednávek obědů',
 };
 export async function renderAudit(app, ctx, head) {
   const { esc, fmt } = ctx;
@@ -664,7 +664,7 @@ export async function renderStats(app, ctx, head) {
     ${last.length ? card('Návštěvy po dnech', cols(last.map((d) => ({ n: d.visits, l: dm(d.day), day: d.day, tip: `${dm(d.day)}: návštěv ${nf(d.visits)}, stránek ${nf(d.views)}, nejvíc najednou ${nf(d.peak)}` })), Math.ceil(last.length / 7)), 'Klepnutím na den se zobrazí jeho podrobnosti.') : ''}
     ${card(`Návštěvy po hodinách${R.day ? ` · ${dm(R.day)}` : ''}`, cols(R.hours.map((n, h) => ({ n, l: `${h}`, tip: `${h}:00–${h}:59: ${nf(n)}` })), 3))}
     <div class="st-grid">${card('Nejnavštěvovanější stránky', bars('stranka'))}${card('Zařízení', bars('zarizeni'), 'iPad se v Safari hlásí jako Mac, proto jsou spolu.')}${card('Systém', bars('system'))}${card('Prohlížeč', bars('prohlizec'))}${card('Kliknutí na sponzory', bars('sponzor'), 'Kolikrát se otevřel web sponzora ze záložky Sponzoři.')}${card('Další kliknutí', bars('klik'))}${card('Odkud přišli', bars('zdroj'), 'QR kód se pozná jen u letáků stažených po 23. 12. 2026.')}</div>
-    <section class="card" style="margin-top:12px"><h2>Vytížení serveru</h2><div class="muted">Dotazů na výsledky dnes: <b>${nf(today.polls)}</b>. Každý otevřený web se ptá každých 5 sekund. Bezplatný tarif Cloudflare dovolí 100 000 dotazů za den (počítá se od 1:00).</div>
+    <section class="card" style="margin-top:12px"><h2>Vytížení serveru</h2><div class="muted">Dotazů na výsledky dnes: <b>${nf(today.polls)}</b>. Každý otevřený web se ptá každých 5 sekund. V placeném tarifu Cloudflare je v ceně 10 milionů dotazů za měsíc, denní strop nemá.</div>
       <details style="margin-top:10px"><summary>Tabulka po dnech</summary><div class="tablewrap"><table><thead><tr><th>Den</th><th>Návštěvy</th><th>Stránky</th><th>Najednou</th><th>Dotazy</th></tr></thead><tbody>${[...R.days].reverse().map((d) => `<tr><td>${dm(d.day)}</td><td>${nf(d.visits)}</td><td>${nf(d.views)}</td><td>${nf(d.peak)}</td><td>${nf(d.polls)}</td></tr>`).join('')}</tbody></table></div></details></section>`;
   const go = (d) => { statDay = d || null; renderStats(app, ctx, head); };
   app.querySelector('#st-day').onchange = (e) => go(e.target.value);
