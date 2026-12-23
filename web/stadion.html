@@ -37,12 +37,12 @@ body.match{grid-template-rows:minmax(0,1fr) 21%} /* % = z plátna; cqh by se u b
 
 .legend,.cross .sheet h1{display:none}.cross .legend{display:flex;align-items:center;gap:.55cqw;font-size:min(3.7cqh,2.6cqw);font-weight:800}.legend i{width:1em;height:1em;border-radius:.14em;margin-left:.6cqw}.win{background:#14853c}.loss{background:#b22424}.draw{background:#5c5c5c}.cross #head{font-size:min(5.4cqh,3.4cqw)}.cross header{padding:0 2.4cqw}.cross header time{font-size:min(6cqh,4cqw)}.cross main{padding:.4cqh 2cqw 3cqh}.cross .matrix{height:100%;border-collapse:separate;border-spacing:.65cqw .8cqh}.cross .matrix th,.cross .matrix td{border:0;padding:0}.cross .matrix th:first-child{width:13%;text-align:left}.cross .matrix th{font-size:min(5.1cqh,3.4cqw)}.cross .matrix th .teamcode{font-size:inherit}.matrix .teamcode::before{content:"";display:inline-block;width:.28em;height:.92em;margin-right:.24em;background:var(--team);vertical-align:-.04em;border-radius:.06em}.matrix tr:first-child{height:10%}.matrix .self{border-radius:.7cqh}.tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5cqw}.tile{position:relative;border-radius:.65cqh;overflow:hidden;display:grid;place-items:center}.tile.empty{background:#262626;color:#bbb}.tile svg{position:absolute;inset:4%;width:92%;height:92%}.tile text{fill:white;font:800 100px system-ui,sans-serif;text-anchor:middle}.cross footer .teamcode{color:var(--team);font-weight:850}
 body.cross{display:block}.cross main{height:100%;width:100%;padding:0}.cross main>svg,.cross main>img{display:block;width:100%;height:100%}.cross main>img{object-fit:contain}.cross footer,.cross header{display:none}.cross header:has(#signal:not(:empty)){display:block;position:absolute;top:0;z-index:1}.cross header #head,.cross header .legend,.cross header time{display:none}
-.spons{width:100%;height:100%;display:flex;flex-direction:column;background:#000;padding:2.5cqh 2.5cqw;box-sizing:border-box}
-.spons h2{margin:0 0 2cqh;text-align:center;color:#dbe6f3;font:800 min(6cqh,4cqw)/1.1 system-ui,sans-serif;letter-spacing:.04em}
-.spons h2::after{content:'';display:block;width:30%;height:.5cqh;margin:1.5cqh auto 0;background:#63c7ff}
-.spgrid{flex:1;min-height:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch}
-.spgrid div{position:relative;flex:0 0 var(--w);height:var(--h);box-sizing:border-box;padding:2cqh 1.5cqw;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
-.spgrid img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain}
+.spons{width:100%;height:100%;position:relative;background:#000}
+.spons h2{position:absolute;left:0;right:0;top:2.4cqh;margin:0;text-align:center;color:#dbe6f3;font:800 min(6.4cqh,4.2cqw)/1.1 system-ui,sans-serif;letter-spacing:.04em}
+.spons h2::after{content:'';display:block;width:30%;height:.5cqh;margin:1.2cqh auto 0;background:#63c7ff}
+.spgrid{position:absolute;left:2.5cqw;width:95cqw;top:17.4cqh;height:79.2cqh;display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch}
+.spgrid div{position:relative;flex:0 0 var(--w);height:var(--h);box-sizing:border-box;padding:2cqh 1.5cqw;display:flex;align-items:center;justify-content:center;min-height:0}
+.spgrid img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain}.spgrid[data-placed] img{inset:0;width:100%;height:100%}
 .spgrid span{color:#9fb3c8;font:700 min(4cqh,2.6cqw) system-ui,sans-serif;text-align:center;border:.3cqh dashed #2b4566;border-radius:1cqh;padding:3cqh 2cqw}
 </style><header><span id="head">HC Rytíři Vlašim</span><span class="legend"><i class="win"></i> výhra <i class="draw"></i> remíza <i class="loss"></i> prohra</span><span class="signal" id="signal"></span><time id="clock"></time></header><main id="screen"><div class="center">Načítání rozpisu…</div></main><footer id="next"></footer><button id="full">Celá obrazovka</button><script type="module">
 // Stadionová obrazovka 1600×960. Vzhled z prototypu; data z /api/public (stejná revize jako mobilní web).
@@ -65,20 +65,63 @@ function rotation() {
   const list = ROT.flatMap((k) => { const s = Number.isInteger(sl[k]) ? sl[k] : 10; return k !== 'sponsors' ? [[k, s]] : Array.from({ length: pages }, (_, p) => ['sponsors:' + p, s]); }).filter(([, s]) => s > 0);
   return list.length ? list : [['qr', 10]];   // vše vypnuto → aspoň QR kód portálu
 }
-/** Snímek se všemi logy sponzorů (verze pro LED obrazovku). placeholders = počet ukázkových polí pro test bez sponzorů. */
-/** Rozdělení log na stránky: do 6 log jedna stránka, víc → stránky po max. 5 (rovnoměrně), ať jsou loga velká. */
+/** Rozdělení log na snímky: max. 4 na snímek, rovnoměrně. */
+const SPONS_MAX = 4;
 function sponsorPages(list) {
-  if (list.length <= 6) return list.length ? [list] : [];
-  const n = Math.ceil(list.length / 5), per = Math.ceil(list.length / n);
-  return Array.from({ length: n }, (_, i) => list.slice(i * per, (i + 1) * per));
+  const n = Math.ceil(list.length / SPONS_MAX), base = Math.floor(list.length / n), more = list.length % n;
+  let at = 0;
+  return Array.from({ length: n }, (_, i) => list.slice(at, at += base + (i < more ? 1 : 0)));
 }
+/** Snímek „Děkujeme sponzorům“ (loga ve verzi pro LED). placeholders = počet ukázkových polí pro test bez sponzorů. */
 function sponsorsHtml(all, placeholders = 0, page = 0) {
   const pages = sponsorPages(all), list = pages[Math.min(page, pages.length - 1)] || [];
   const items = list.length ? list.map((x) => '<div><img src="' + esc(api + x.stadiumLogo) + '" alt="' + esc(x.name) + '"></div>')
     : Array.from({ length: placeholders }, (_, i) => '<div><span>Logo sponzora ' + (i + 1) + '</span></div>');
-  const n = Math.max(1, items.length), cols = n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const n = Math.max(1, items.length), cols = n <= 1 ? 1 : 2, rows = Math.ceil(n / cols);
   return '<div class="spons"><h2>Děkujeme sponzorům</h2><div class="spgrid" style="--w:' + (100 / cols) + '%;--h:' + (100 / rows) + '%">' + items.join('') + '</div></div>';
 }
+/** Největší možné rozložení log: ratios = šířka/výška. Všechna loga dostanou stejnou plochu (široká i vysoká působí stejně velká),
+ *  vybere se rozdělení do řad, kde je plocha největší, a pak každé logo doroste do volného místa (nejvýš o třetinu). */
+function fitSponsors(ratios, W, H, gap) {
+  const n = ratios.length, size = (r, a) => { const w = Math.min(Math.sqrt(a * r), n > 1 ? W * .72 : W); return [w, w / r]; };
+  const rowsOf = (mask) => { const rows = [[0]]; for (let i = 1; i < n; i++) (mask >> (i - 1)) & 1 ? rows.push([i]) : rows.at(-1).push(i); return rows; };
+  const fits = (rows, areas) => rows.every((q) => q.reduce((x, i) => x + size(ratios[i], areas[i])[0], gap * (q.length - 1)) <= W + .01)
+    && rows.reduce((y, q) => y + Math.max(...q.map((i) => size(ratios[i], areas[i])[1])), gap * (rows.length - 1)) <= H + .01;
+  let best = null;
+  for (let mask = 0; mask < 1 << (n - 1); mask++) {
+    const rows = rowsOf(mask); let lo = 0, hi = W * H;
+    for (let k = 0; k < 40; k++) { const a = (lo + hi) / 2; fits(rows, ratios.map(() => a)) ? lo = a : hi = a; }
+    const areas = ratios.map(() => lo);
+    for (let k = 0, grown = true; grown && k < 60; k++) {
+      grown = false;
+      for (let i = 0; i < n; i++) { const t = areas.with(i, areas[i] * 1.02); if (t[i] <= lo * 1.78 && size(ratios[i], t[i])[0] > size(ratios[i], areas[i])[0] + .1 && fits(rows, t)) { areas[i] = t[i]; grown = true; } }
+    }
+    const score = lo + .15 * areas.reduce((x, a) => x + a, 0) / n;
+    if (!best || score > best.score) best = { score, rows, areas };
+  }
+  const box = [], hs = best.rows.map((q) => Math.max(...q.map((i) => size(ratios[i], best.areas[i])[1])));
+  const vg = (H - hs.reduce((x, h) => x + h, 0)) / (hs.length + 1) >= gap ? (H - hs.reduce((x, h) => x + h, 0)) / (hs.length + 1) : null;
+  const inner = hs.length > 1 ? (H - hs.reduce((x, h) => x + h, 0)) / (hs.length - 1) : 0;
+  let y = vg ?? (hs.length > 1 ? 0 : (H - hs[0]) / 2);
+  best.rows.forEach((q, k) => {
+    const ws = q.map((i) => size(ratios[i], best.areas[i])), free = W - ws.reduce((x, [w]) => x + w, 0), g = Math.max(gap, free / (q.length + 1));
+    let x = (W - ws.reduce((t, [w]) => t + w, 0) - g * (q.length - 1)) / 2;
+    q.forEach((i, j) => { const [w, h] = ws[j]; box[i] = { x, y: y + (hs[k] - h) / 2, w, h }; x += w + g; });
+    y += hs[k] + (vg ?? inner);
+  });
+  return box;
+}
+/** Po načtení log je rozmístí na snímku (do té doby drží mřížka 2 × 2). */
+function placeSponsors() {
+  const g = document.querySelector('.spgrid'); if (!g || g.dataset.placed) return;
+  const im = [...g.querySelectorAll('img')]; if (!im.length || im.some((x) => !x.naturalWidth)) return;
+  const W = 912, H = 456;   // plocha pod nadpisem v bodech LED (960 × 576)
+  fitSponsors(im.map((x) => x.naturalWidth / x.naturalHeight), W, H, 44).forEach((b, i) => {
+    im[i].parentNode.style.cssText = 'position:absolute;padding:0;left:' + b.x / W * 100 + '%;top:' + b.y / H * 100 + '%;width:' + b.w / W * 100 + '%;height:' + b.h / H * 100 + '%';
+  });
+  g.dataset.placed = 1;
+}
+document.addEventListener('load', placeSponsors, true);   // načtení obrázku (událost nebublá, proto capture)
 function toArena(M) {
   const clubs = Object.fromEntries(M.teams.map((t) => [t.id, { name: t.name, img: t.logo.stadium, code: t.code, color: t.color }]));
   const matches = [];
@@ -352,7 +395,7 @@ function testTick() {
   } else if (sl.kind === 'brand') {
     html = introHtml(); minute = real.blocks[0].from - 30; header = 'Úvod'; next = real.blocks[0];
   } else if (sl.kind === 'sponsors') {
-    html = sponsorsHtml(real.sponsors || [], 6, sl.page || 0); cross = true; minute = ice.from; header = 'Sponzoři';
+    html = sponsorsHtml(real.sponsors || [], SPONS_MAX, sl.page || 0); cross = true; minute = ice.from; header = 'Sponzoři';
   } else if (sl.kind === 'qr') {
     html = '<img src="stadion-qr.png" alt="QR kód www.vlasimskypohar.cz">'; cross = true; minute = ice.from; header = 'QR kód';
   } else if (sl.kind === 'panel') {
@@ -369,7 +412,7 @@ function testTick() {
   }
   document.body.classList.toggle('match', match); document.body.classList.toggle('cross', cross);
   el('clock').textContent = time(Math.floor(minute));
-  el('head').textContent = 'TEST · ' + header; el('screen').innerHTML = html;
+  el('head').textContent = 'TEST · ' + header; el('screen').innerHTML = html; placeSponsors();
   el('next').innerHTML = upcoming(next, minute, DAY, cross);
   data = real;
   let badge = el('testbadge');
@@ -410,7 +453,7 @@ function tick() {
   else if (slide >= 0) { header = time(b.from) + '–' + time(b.to) + '  ·  ' + b.title; next = blocks.slice(i + 1).find((x) => x.games.length) || next; html = stadiumPanel(slide % 2, next, minute, slide >= 2); }
   else { const title = b?.title || (after ? 'Turnaj zakončen' : day < DAY ? 'O putovní pohár' : 'Přestávka'); html = !after && !b && day < DAY ? introHtml() : brandHtml(title, !after && !b ? 'Vlašim · 28. prosince 2026' : 'HC Rytíři Vlašim'); }
   const matrix = slide === 0 || slide === 1; document.body.classList.toggle('cross', slide >= 0 || qr || spons);
-  el('head').textContent = matrix ? 'Křížová · skupina ' + 'AB'[slide] : (sample ? 'UKÁZKA · ' : '') + header; el('screen').innerHTML = html; el('next').innerHTML = b?.last ? '<strong>Konec programu v ' + time(b.to) + '</strong>' : upcoming(next, minute, day, matrix);
+  el('head').textContent = matrix ? 'Křížová · skupina ' + 'AB'[slide] : (sample ? 'UKÁZKA · ' : '') + header; el('screen').innerHTML = html; placeSponsors(); el('next').innerHTML = b?.last ? '<strong>Konec programu v ' + time(b.to) + '</strong>' : upcoming(next, minute, day, matrix);
 }
 async function refresh() {
   if (loading) return; loading = true;

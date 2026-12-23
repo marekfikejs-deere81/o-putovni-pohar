@@ -566,7 +566,7 @@ export async function renderSponsors(app, ctx, head) {
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" type="submit">${sp ? 'Uložit' : 'Přidat sponzora'}</button>${sp ? '<button class="btn secondary" type="button" data-cancel>Zrušit</button>' : ''}</div>
     </form>`;
   app.innerHTML = `${ctx.head()}<section class="card"><h2>Sponzoři</h2>
-    <p class="muted">Loga se zobrazí na webu v záložce Sponzoři (ta se objeví, jakmile přidáš prvního sponzora) a na stadionové obrazovce jako snímky „Děkujeme sponzorům“ (do 6 log jeden snímek, víc → po max. 5 logách na snímek) v rotaci při úpravě ledu a přestávce (délku nastavíš v záložce Rozpis).</p>
+    <p class="muted">Loga se zobrazí na webu v záložce Sponzoři (ta se objeví, jakmile přidáš prvního sponzora) a na stadionové obrazovce jako snímky „Děkujeme sponzorům“ (max. 4 loga na snímek, co největší) v rotaci při úpravě ledu a přestávce (délku nastavíš v záložce Rozpis).</p>
     ${list.length ? list.map((sp, i) => `<div class="sprow" data-id="${sp.id}" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap">
         <img src="${esc(api + sp.logo)}" alt="" style="width:84px;height:48px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px">
         <img src="${esc(api + sp.stadiumLogo)}" alt="" style="width:84px;height:48px;object-fit:contain;background:#000;border-radius:6px">
