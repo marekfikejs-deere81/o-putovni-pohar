@@ -14,7 +14,7 @@ footer{background:#000;border-top:.45cqh solid #62caff;padding:1cqh 3cqw;display
 .rink h2{text-transform:uppercase;font-weight:900;line-height:1.05}.rink h2 small{text-transform:none;margin-top:.45cqh}.rink+.rink h2,.next div:nth-child(2) b{color:#ffcf62}.kicker{font-size:min(3.5cqh,2.8cqw)}footer strong{color:#ffcf62;font-weight:850;text-transform:uppercase}footer{border-top-color:#ffcf62}.ranking th,.matrix thead th{color:white}header time::before{content:"Čas";margin-right:1em;font-size:.7em;color:white;font-weight:800}
 .mark{display:inline-flex;align-items:center;justify-content:center;gap:.25em;vertical-align:middle}.mark img,.matrix th .mark img{width:8cqh;height:7.3cqh;object-fit:contain;background:transparent}.next .mark img{height:9cqh;width:10cqh}.matrix th:first-child,.ranking th:nth-child(2){width:18%}.sheet th:first-child,.ranking td:nth-child(2),.ranking th:nth-child(2){text-align:center}.matrix th .mark{font-size:1em}
 /* Na ledě: hodiny a „po X. poločase“ uprostřed nahoře, loga vedle nich až od horního okraje. */
-body.match{grid-template-rows:minmax(0,1fr) 21cqh}
+body.match{grid-template-rows:minmax(0,1fr) 21%} /* % = z plátna; cqh by se u body bralo z okna a na výšku se rozpadlo */
 .match header{position:absolute;z-index:2;left:0;right:0;top:1.3cqh;height:8.2cqh;padding:0;background:none;justify-content:center;border:0;pointer-events:none}
 .match #head,.match time::before{display:none}
 .match #signal{position:absolute;left:1cqw;top:0;width:12cqw;line-height:1.1}
