@@ -450,10 +450,29 @@ function pageSponzori() {
   const S = M.sponsors || [];
   return `<h2>Sponzoři turnaje</h2><p>Děkujeme partnerům, kteří podpořili Vánoční turnaj 2. tříd o Putovní pohár.</p>
     <div class="spgrid">${S.map((x) => { const inner = `<img src="${esc(api + x.logo)}" alt="${esc(x.name)}" loading="lazy"><small>${esc(x.name)}</small>`;
-      return x.url && /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div>`;
+      return x.url && /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" data-sp="${x.id}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div>`;
 }
 
 const PAGES = { mapa: () => '', sponzori: pageSponzori, prehled: pagePrehled, program: pageProgram, umisteni: pageUmisteni, obedy: pageObedy, propozice: pagePropozice, rodice: pageRodice };
+
+// ---------- návštěvnost (jen souhrnné počty, viz soukromi.html) ----------
+// Do zařízení se nic neukládá a nic se z něj nečte; posílá se jen název otevřené záložky. Chyba se tiše ignoruje.
+let statPage = '', statSeen = 0;
+function stat(o) {
+  try { if (location.search.includes('cas=')) return; fetch(`${api}/api/navsteva`, { method: 'POST', body: JSON.stringify(o), keepalive: true, credentials: 'omit' }).catch(() => {}); } catch {}
+}
+function statView() {   // nová návštěva = otevření webu nebo návrat po více než 30 minutách
+  const visit = !statSeen || Date.now() - statSeen > 30 * 60000; statSeen = Date.now();
+  if (!visit && page === statPage) return;
+  statPage = page;
+  stat({ p: page, ...(visit ? { v: 1, ...(/[?&]z=qr\b/.test(location.search) ? { z: 'qr' } : {}) } : {}) });
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]'); if (!a) return;
+  if (a.dataset.sp) stat({ s: Number(a.dataset.sp) });
+  else if (a.href.includes('czechicehockey.tv')) stat({ k: 'prenos' });
+  else if (a.href.includes('/api/propozice.pdf')) stat({ k: 'propozice' });
+}, true);
 
 // ---------- vykreslení a obnova ----------
 // Dolní lišta se posouvá do stran; šipky ukazují, že vlevo/vpravo jsou další záložky.
@@ -510,7 +529,7 @@ document.addEventListener('click', (e) => {
   const p = e.target.closest('[data-page]');
   if (p) {
     if (p.hasAttribute('data-home')) view = 'krizova';
-    page = p.dataset.page; history.replaceState(null, '', `${location.search}#${page}`); render();
+    page = p.dataset.page; history.replaceState(null, '', `${location.search}#${page}`); render(); statView();
     const now = (page === 'program' || page === 'umisteni') && document.getElementById('nyni');
     if (now) now.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
     return;
@@ -553,11 +572,12 @@ function loop() {
   if (document.hidden) return;
   timer = setTimeout(async () => { await load(); loop(); }, POLL_MS);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else load().then(loop); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); statSeen &&= Date.now(); } else { load().then(loop); if (M) statView(); } });
 setInterval(() => { if (!document.hidden && M && !$('dlg').open) render(); }, 20000); // posun „nyní“ i bez nových dat
 
 try { const c = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()); api = c.apiBase || ''; } catch {}
 await load();
+if (M) statView();
 loop();
 </script>
 </body>

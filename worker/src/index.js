@@ -15,6 +15,7 @@ import { addSponsor, updateSponsor, replaceSponsorLogo, setSponsorStadiumLogo, d
 import { generatePrintForm, PRINT_FORMS, generateFlyer, generateLunchSummaryPdf } from './printforms.js';
 import { model as liveModel } from './results.js';
 import { savePropozicePdf, deletePropozicePdf, loadPropozicePdf, MAX_PDF } from './files.js';
+import { statEvents, recordStats, countPoll, recordPolls, cleanStats, statsReport } from './stats.js';
 import fontRegular from '../fonts/DejaVuSans.ttf';
 import fontBold from '../fonts/DejaVuSans-Bold.ttf';
 import { requireAdmin as requireAdminSession, login, logout, requestPasswordReset, resetPassword, signUpOwner } from './auth.js';
@@ -155,6 +156,22 @@ function tournamentMinute(env) {
   return day === (env.TOURNAMENT_DAY || '2026-12-28') ? Number(p.hour) * 60 + Number(p.minute) : -1;
 }
 
+/** Návštěvnost: vždy hned 204, zápis až po odpovědi; chyba měření se návštěvníka nikdy nedotkne. */
+async function statHit(request, env, ctx) {
+  const done = () => new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...corsHeaders(request, env) } });
+  try {
+    if (!corsHeaders(request, env)['Access-Control-Allow-Origin'] || Number(request.headers.get('Content-Length') || 0) > 300) return done();
+    // Kdo má v prohlížeči zapnuté „nesledovat“ (GPC / DNT), se nepočítá vůbec.
+    if (request.headers.get('Sec-GPC') === '1' || request.headers.get('DNT') === '1') return done();
+    // Společný strop na všechny (bez IP adresy) chrání databázi před zahlcením.
+    if (env.STAT_LIMIT && !(await env.STAT_LIMIT.limit({ key: 'stat' })).success) return done();
+    const text = await request.text();
+    const events = text.length <= 300 ? statEvents(JSON.parse(text), request.headers.get('User-Agent')) : [];
+    if (events.length) ctx.waitUntil(recordStats(db(env), events).catch((e) => console.error(JSON.stringify({ msg: 'stat failed', error: String(e?.message || e) }))));
+  } catch {}
+  return done();
+}
+
 /** Trasy správce pro výsledky a řízení turnaje. Vrací Response, nebo null. */
 async function adminResultRoutes(request, env, ctx, url) {
   const R = [
@@ -222,6 +239,7 @@ async function loadBrand(env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runMail(env, ctx));
+    ctx.waitUntil((async () => cleanStats(db(env)))().catch(() => {}));
   },
 
   async fetch(request, env, ctx) {
@@ -231,7 +249,15 @@ export default {
         return new Response(null, { status: 204, headers: { ...corsHeaders(request, env) } });
       }
       if (url.pathname === '/api/health' && request.method === 'GET') return await health(request, env);
-      if (url.pathname === '/api/public' && request.method === 'GET') return await publicModel(request, env);
+      if (url.pathname === '/api/public' && request.method === 'GET') {
+        try { countPoll(Date.now(), (x) => ctx.waitUntil((async () => recordPolls(db(env), x))().catch(() => {}))); } catch {}
+        return await publicModel(request, env);
+      }
+      if (url.pathname === '/api/navsteva' && request.method === 'POST') return await statHit(request, env, ctx);
+      if (url.pathname === '/api/admin/navstevnost' && request.method === 'GET') {
+        await requireAdmin(request, env);
+        return json(request, env, 200, await statsReport(db(env), url.searchParams.get('den')), { 'Cache-Control': 'no-store' });
+      }
       const sl = url.pathname.match(/^\/api\/sponsor-logo\/(\d+)$/);
       if (sl && request.method === 'GET') {
         const f = await loadSponsorLogo(db(env), Number(sl[1]), url.searchParams.get('k') === 'stadion');

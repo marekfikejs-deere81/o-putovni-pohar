@@ -631,3 +631,43 @@ export async function renderSponsors(app, ctx, head) {
     }; });
   });
 }
+
+// ---------- Návštěvnost ----------
+let statDay = null;   // null = celkem
+export async function renderStats(app, ctx, head) {
+  const { esc } = ctx;
+  app.innerHTML = `${ctx.tabs()}<div class="card">Načítání…</div>`;
+  let R;
+  try { R = await ctx.call('GET', `/api/admin/navstevnost${statDay ? `?den=${statDay}` : ''}`); }
+  catch (e) { if (!e.silent) app.innerHTML = `${ctx.head()}<div class="banner err">${esc(e.message)}</div>`; return; }
+  const nf = (n) => Number(n).toLocaleString('cs-CZ'), dm = (d) => { const [, m, x] = d.split('-'); return `${Number(x)}. ${Number(m)}.`; };
+  const sum = (k) => R.days.reduce((a, d) => a + d[k], 0), sel = R.day ? R.days.find((d) => d.day === R.day) || { visits: 0, views: 0, peak: 0, polls: 0 } : null;
+  const top = sel || { visits: sum('visits'), views: sum('views'), peak: Math.max(0, ...R.days.map((d) => d.peak)) };
+  const today = R.days.find((d) => d.day === R.today) || { polls: 0 };
+  const tile = (n, l) => `<div class="st-tile"><b>${nf(n)}</b><span>${l}</span></div>`;
+  // vodorovné pruhy: hodnota na konci, délka podle největší položky
+  const bars = (kind) => { const g = R.groups[kind] || [], max = Math.max(1, ...g.map((x) => x.n)), all = g.reduce((a, x) => a + x.n, 0);
+    return g.length ? g.map((x) => `<div class="st-row" title="${esc(x.label)}: ${nf(x.n)} (${Math.round(x.n / all * 100)} %)"><span>${esc(x.label)}</span><i><u style="width:${Math.max(1, x.n / max * 100)}%"></u></i><b>${nf(x.n)}</b></div>`).join('') : '<p class="muted">Zatím bez dat.</p>'; };
+  // sloupce: popisek jen u největšího, ostatní po najetí / klepnutí a v tabulce
+  const cols = (list, every) => { const max = Math.max(1, ...list.map((x) => x.n)), pk = list.findIndex((x) => x.n === max);
+    return `<div class="st-cols">${list.map((x, i) => `<div class="st-col${x.day ? ' pick' : ''}" ${x.day ? `data-day="${x.day}" role="button" tabindex="0"` : ''} title="${esc(x.tip)}"><em>${i === pk ? nf(x.n) : ''}</em><u style="height:${x.n / max * 100}%"></u><small>${i % every === 0 ? esc(x.l) : ''}</small></div>`).join('')}</div>`; };
+  const last = R.days.slice(-21), card = (t, b, note = '') => `<section class="card"><h2>${t}</h2>${note ? `<div class="muted">${note}</div>` : ''}${b}</section>`;
+  app.innerHTML = `${ctx.head()}<style>
+    .st-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}.st-tile{background:var(--bg);border-radius:10px;padding:10px 12px}.st-tile b{display:block;font-size:26px;line-height:1.15}.st-tile span{color:var(--muted);font-size:13px}
+    .st-row{display:grid;grid-template-columns:minmax(96px,36%) 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.st-row i{height:14px}.st-row u{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}.st-row b{min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+    .st-cols{display:flex;align-items:stretch;gap:2px;height:170px;margin-top:12px}.st-col{flex:1;min-width:0;display:grid;grid-template-rows:18px 1fr 20px;justify-items:center;align-items:end}.st-col em{font:600 12px system-ui;color:var(--ink);white-space:nowrap}.st-col u{width:100%;max-width:24px;background:var(--blue);border-radius:4px 4px 0 0;align-self:end}.st-col small{font-size:11px;color:var(--muted);white-space:nowrap;border-top:1px solid var(--line);width:100%;text-align:center;padding-top:2px;height:20px}.st-col.pick{cursor:pointer}.st-col:hover u{background:var(--navy)}
+    .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}.st-grid .card{margin:0}</style>
+    <section class="card"><h2>Návštěvnost</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="st-day" style="width:auto" aria-label="Období"><option value="">Celkem od začátku měření</option>${[...R.days].reverse().map((d) => `<option value="${d.day}"${d.day === R.day ? ' selected' : ''}>${dm(d.day)}${d.day === R.today ? ' (dnes)' : ''}</option>`).join('')}</select><button class="btn small secondary" id="st-re">Obnovit</button></div>
+      <div class="st-tiles">${tile(top.visits, 'návštěv')}${tile(top.views, 'zobrazených stránek')}${tile(top.peak, 'nejvíc lidí najednou (odhad)')}${tile(R.online, 'má web otevřený teď (odhad)')}</div>
+      <p class="muted" style="margin-bottom:0">Návštěva = otevření webu nebo návrat po víc než 30 minutách. Stejný člověk se při dalším otevření počítá znovu, web totiž návštěvníky nerozlišuje. Kdo má v prohlížeči zapnuté „nesledovat“, v počtech není.</p></section>
+    ${last.length ? card('Návštěvy po dnech', cols(last.map((d) => ({ n: d.visits, l: dm(d.day), day: d.day, tip: `${dm(d.day)}: návštěv ${nf(d.visits)}, stránek ${nf(d.views)}, nejvíc najednou ${nf(d.peak)}` })), Math.ceil(last.length / 7)), 'Klepnutím na den se zobrazí jeho podrobnosti.') : ''}
+    ${card(`Návštěvy po hodinách${R.day ? ` · ${dm(R.day)}` : ''}`, cols(R.hours.map((n, h) => ({ n, l: `${h}`, tip: `${h}:00–${h}:59: ${nf(n)}` })), 3))}
+    <div class="st-grid">${card('Nejnavštěvovanější stránky', bars('stranka'))}${card('Zařízení', bars('zarizeni'), 'iPad se v Safari hlásí jako Mac, proto jsou spolu.')}${card('Systém', bars('system'))}${card('Prohlížeč', bars('prohlizec'))}${card('Kliknutí na sponzory', bars('sponzor'), 'Kolikrát se otevřel web sponzora ze záložky Sponzoři.')}${card('Další kliknutí', bars('klik'))}${card('Odkud přišli', bars('zdroj'), 'QR kód se pozná jen u letáků stažených po 23. 12. 2026.')}</div>
+    <section class="card" style="margin-top:12px"><h2>Vytížení serveru</h2><div class="muted">Dotazů na výsledky dnes: <b>${nf(today.polls)}</b>. Každý otevřený web se ptá každých 5 sekund. Bezplatný tarif Cloudflare dovolí 100 000 dotazů za den (počítá se od 1:00).</div>
+      <details style="margin-top:10px"><summary>Tabulka po dnech</summary><div class="tablewrap"><table><thead><tr><th>Den</th><th>Návštěvy</th><th>Stránky</th><th>Najednou</th><th>Dotazy</th></tr></thead><tbody>${[...R.days].reverse().map((d) => `<tr><td>${dm(d.day)}</td><td>${nf(d.visits)}</td><td>${nf(d.views)}</td><td>${nf(d.peak)}</td><td>${nf(d.polls)}</td></tr>`).join('')}</tbody></table></div></details></section>`;
+  const go = (d) => { statDay = d || null; renderStats(app, ctx, head); };
+  app.querySelector('#st-day').onchange = (e) => go(e.target.value);
+  app.querySelector('#st-re').onclick = () => go(statDay);
+  app.querySelectorAll('[data-day]').forEach((c) => { c.onclick = () => go(c.dataset.day); c.onkeydown = (e) => { if (e.key === 'Enter') go(c.dataset.day); }; });
+}

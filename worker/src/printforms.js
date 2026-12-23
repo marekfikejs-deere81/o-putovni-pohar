@@ -381,7 +381,7 @@ export async function generatePrintForm(m, which, fonts, loadImage, generatedAt 
 
 // ---------- Leták A5 s QR kódem (vždy podle aktuálního obsahu webu a data turnaje) ----------
 
-export const FLYER_URL = 'https://www.vlasimskypohar.cz';
+export const FLYER_URL = 'https://www.vlasimskypohar.cz?z=qr';   // z=qr: návštěvnost pozná příchod z letáku; delší adresa by se do verze 4 nevešla
 const FLYER_SHOW = 'www.vlasimskypohar.cz';
 const A5 = [419.53, 595.28];
 const ICE = hex('#e8f1fb'), FLAKE = hex('#b8d0ea'), XRED = hex('#c8102e'), TXT = hex('#4b5563'), NAVY2 = hex('#0b2a55'), BLUE2 = hex('#1f5fbf');
