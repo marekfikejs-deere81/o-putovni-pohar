@@ -425,7 +425,10 @@ export async function renderManual(app, ctx, head) {
       <button class="btn" id="ob-print" style="margin-top:10px">Stáhnout A4 PDF s objednávkami</button></section>
     <section class="card"><h2>Leták s QR kódem</h2>
       <div class="muted">Leták na dveře kabin a do chodeb – QR kód s logem na www.vlasimskypohar.cz. Vytvoří se vždy znovu při kliknutí: datum turnaje, název a popis toho, co web právě obsahuje (např. propozice, tipy v okolí, po finále report). Při tisku zvolte skutečnou velikost (100 %).</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-flyer="a5" data-file="letak_A5_qr.pdf">Leták A5 (PDF)</button><button class="btn" data-flyer="2xa4" data-file="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</button></div></section>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-flyer="a5" data-file="letak_A5_qr.pdf">Leták A5 (PDF)</button><button class="btn" data-flyer="2xa4" data-file="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</button></div></section>
+    <section class="card"><h2>Cesta na hřiště a střelnici</h2>
+      <div class="muted">Plánek A4 na šířku k vyvěšení u kabin: kudy z kabin na venkovní hřiště a hokejovou střelnici.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" href="cesta-na-hriste.pdf" download="Cesta_na_hriste_Vlasim.pdf">Stáhnout PDF</a><a class="btn secondary" href="cesta-na-hriste.pdf" target="_blank" rel="noopener">Náhled</a></div></section>`;
   app.querySelectorAll('[data-flyer]').forEach((b) => {
     b.onclick = async () => {
       const label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
