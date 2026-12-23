@@ -13,16 +13,20 @@ footer{background:#000;border-top:.45cqh solid #62caff;padding:1cqh 3cqw;display
 #tbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:20;display:flex;gap:6px;padding:6px;max-width:calc(100vw - 12px);background:rgba(17,34,54,.95);border:1px solid #7796ab;border-radius:10px;transition:opacity .3s}#tbar button,#tbar select{font:600 15px system-ui,sans-serif;color:#fff;background:#23405a;border:1px solid #7796ab;border-radius:7px;min-height:44px;padding:0 12px;cursor:pointer}#tbar button{white-space:nowrap}#tbar button[data-d]{min-width:52px;font-size:19px}#tbar select{min-width:0;flex:0 1 260px;text-overflow:ellipsis}body.quiet~#tbar{opacity:0;pointer-events:none}body:not(.quiet):has(~#tbar) #full{display:none}body.quiet #full,:fullscreen #full{opacity:0;pointer-events:none}#full:focus-visible{opacity:1!important}
 .rink h2{text-transform:uppercase;font-weight:900;line-height:1.05}.rink h2 small{text-transform:none;margin-top:.45cqh}.rink+.rink h2,.next div:nth-child(2) b{color:#ffcf62}.kicker{font-size:min(3.5cqh,2.8cqw)}footer strong{color:#ffcf62;font-weight:850;text-transform:uppercase}footer{border-top-color:#ffcf62}.ranking th,.matrix thead th{color:white}header time::before{content:"Čas ";font-size:.7em;color:white;font-weight:800}
 .mark{display:inline-flex;align-items:center;justify-content:center;gap:.25em;vertical-align:middle}.mark img,.matrix th .mark img{width:8cqh;height:7.3cqh;object-fit:contain;background:transparent}.next .mark img{height:9cqh;width:10cqh}.matrix th:first-child,.ranking th:nth-child(2){width:18%}.sheet th:first-child,.ranking td:nth-child(2),.ranking th:nth-child(2){text-align:center}.matrix th .mark{font-size:1em}
-body.match{grid-template-rows:6cqh minmax(0,1fr) 21cqh}
-.match header{position:relative;justify-content:center;border:0}
+/* Na ledě: hodiny a „po X. poločase“ uprostřed nahoře, loga vedle nich až od horního okraje. */
+body.match{grid-template-rows:minmax(0,1fr) 21cqh}
+.match header{position:absolute;z-index:2;left:0;right:0;top:1.3cqh;height:8.2cqh;padding:0;background:none;justify-content:center;border:0;pointer-events:none}
 .match #head,.match time::before{display:none}
-.match #signal{position:absolute;left:2cqw}
+.match #signal{position:absolute;left:1cqw;top:0;width:12cqw;line-height:1.1}
 .match time{font-size:7.5cqh;color:white;line-height:1}
-.match main{padding:.4cqh 1cqw}
-.match .duel{gap:0}
-.match .rink{grid-template-rows:auto auto auto;align-content:center;gap:.3cqh}
-.match .side{gap:.2cqh;font-size:min(5.3cqh,3.45cqw);line-height:1.04}
-.match .side img{height:19cqh;width:24cqw}
+.match main{padding:1.6cqh 1cqw 0}
+.match .duel{gap:0;position:relative}.match .rink+.rink{border-left:0}.match .duel::after{content:'';position:absolute;left:50%;top:15.2cqh;bottom:0;width:max(2px,.25cqw);margin-left:calc(max(2px,.25cqw)/-2);background:#888}
+.match .half{position:absolute;left:50%;top:9.4cqh;transform:translateX(-50%);display:flex;gap:2.2cqw;white-space:nowrap;font-size:min(4.4cqh,2.7cqw);font-weight:850;line-height:1.1;color:#6bff91}.match .half b{font-weight:inherit}.match .half.two{display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;font-size:min(3.5cqh,2.1cqw);line-height:1.02;white-space:normal;width:24cqw}.match .half.two b{max-width:9.6cqw}.match .half.two b:first-child{justify-self:end}.match .duel:has(.two)::after{top:17.5cqh}.match .half.two b:first-child{text-align:right}
+/* Na ledě: horní tým nahoře, dolní dole, skóre / × uprostřed s volným místem; logo se v případě potřeby zmenší, nic nepřeteče. */
+.match .rink{grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);height:100%;min-height:0;gap:0;padding-bottom:.9cqh}
+.match .side{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;min-height:0;gap:.4cqh;font-size:min(5.3cqh,3.45cqw);line-height:1.04}
+.match .side:last-child{justify-content:flex-end}.match .side img{flex:0 1 25cqh;min-height:0;width:26cqw}.match .side span{flex:none}.match .rink .side:not(:has(img)){justify-content:center}
+.match .mid{position:relative;display:grid;place-items:center;height:14.5cqh}.match .mid .place{top:50%;transform:translateY(-50%);width:11.5cqw;font-size:min(4.2cqh,2.6cqw);line-height:1.05}.match .mid .place{right:calc(50% + 12.4cqw);left:auto;text-align:right}.match .mid{width:100%}
 .match .score{font-size:6cqh;font-weight:900}.match .score.live{font-size:11cqh;color:#6bff91;line-height:.95}.score.live i{font-style:normal;margin:0 .12em;color:white}
 .match footer{padding:.5cqh 1cqw;line-height:1.08;text-align:center;font-size:min(5cqh,3.2cqw);gap:.5cqh}
 .match footer strong{font-size:min(5.4cqh,3.5cqw)}
@@ -140,14 +144,21 @@ function upcoming(b, minute, day, codes = false) {
   const remaining = day === DAY ? 'Za ' + Math.max(0, Math.ceil(b.from - minute)) + ' min' : '28. prosince';
   return '<div class="ready">' + pair('A') + '<div class="start"><strong>Připraví se</strong><time>' + time(b.from) + '</time><span>' + remaining + '</span></div>' + pair('B') + '</div>';
 }
+/** Dvě plochy vedle sebe; stav „po X. poločase“ společně uprostřed pod hodinami. Když se plochy liší, má každá svůj údaj na své straně. */
+function duel(e) {
+  const n = ['A', 'B'].map((r) => lane(e, r)?.periods.length ?? null), t = (x) => (x ? 'po ' + x + '. poločase' : '');
+  const known = n.filter((x) => x !== null), same = known.every((x) => x === known[0]);
+  const label = same ? (known[0] ? '<div class="half"><b>' + t(known[0]) + '</b></div>' : '')
+    : '<div class="half two">' + n.map((x) => '<b>' + t(x) + '</b>').join('') + '</div>';
+  return '<div class="duel">' + rink(e, 'A') + rink(e, 'B') + label + '</div>';
+}
 function rink(e, r) {
   const m = lane(e, r);
   if (!m) return '<article class="rink"><b class="idle">Volno</b></article>';
   const side = (k) => { const img = data.clubs[m[k]]?.img; return '<div class="side">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '<span>' + esc(name(m, k)) + '</span></div>'; };
   const goals = m.periods.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
-  const result = m.periods.length ? '<span class="result">po ' + m.periods.length + '. poločase</span>' : '';
   const score = m.periods.length ? '<div class="score live">' + goals.join('<i>:</i>') + '</div>' : '<div class="score">×</div>';
-  return '<article class="rink">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + result + side('a') + score + side('b') + '</article>';
+  return '<article class="rink">' + side('a') + '<div class="mid">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + score + '</div>' + side('b') + '</article>';
 }
 // Ukázková data (jen ?ukazka=…, nikdy se neukládají)
 const examplePeriods = [[[2, 1], [0, 0]], [[1, 3], [2, 2]], [[4, 1], [1, 2]], [[0, 2], [3, 1]], [[2, 2], [0, 1]], [[1, 0], [2, 4]], [[3, 2], [1, 1]], [[0, 3], [4, 2]], [[2, 0], [3, 1]], [[1, 2], [0, 0]]];
@@ -351,7 +362,7 @@ function testTick() {
     data = withFake(0, sl.halves, sl.b); minute = sl.b.from;
     const i = data.blocks.indexOf(data.blocks.find((x) => x.from === sl.b.from));
     next = data.blocks[i + 1];
-    html = '<div class="duel">' + rink(data.blocks[i], 'A') + rink(data.blocks[i], 'B') + '</div>'; match = true;
+    html = duel(data.blocks[i]); match = true;
     header = time(sl.b.from) + '–' + time(sl.b.to) + '  ·  Na ledě';
   }
   document.body.classList.toggle('match', match); document.body.classList.toggle('cross', cross);
@@ -393,7 +404,7 @@ function tick() {
   let header = 'HC Rytíři Vlašim', html = '';
   if (qr) { header = 'QR kód'; html = '<img src="stadion-qr.png" alt="QR kód www.vlasimskypohar.cz">'; }
   else if (spons) { header = 'Sponzoři'; html = sponsorsHtml(data.sponsors, 0, spons - 1); }
-  else if (b?.games.length) { header = time(b.from) + '–' + time(b.to) + '  ·  Na ledě'; html = '<div class="duel">' + rink(b, 'A') + rink(b, 'B') + '</div>'; }
+  else if (b?.games.length) { header = time(b.from) + '–' + time(b.to) + '  ·  Na ledě'; html = duel(b); }
   else if (slide >= 0) { header = time(b.from) + '–' + time(b.to) + '  ·  ' + b.title; next = blocks.slice(i + 1).find((x) => x.games.length) || next; html = stadiumPanel(slide % 2, next, minute, slide >= 2); }
   else { const title = b?.title || (after ? 'Turnaj zakončen' : day < DAY ? 'O putovní pohár' : 'Přestávka'); html = brandHtml(title, !after && !b ? 'Vlašim · 28. prosince 2026' : 'HC Rytíři Vlašim'); }
   const matrix = slide === 0 || slide === 1; document.body.classList.toggle('cross', slide >= 0 || qr || spons);
