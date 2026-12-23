@@ -13,12 +13,12 @@ os.makedirs(f'{OUT}/web', exist_ok=True); os.makedirs(f'{OUT}/led', exist_ok=Tru
 LOGOS = [   # pořadí = pořadí na webu i na obrazovce
     ('mesto', 'mesto.png', 'Město Vlašim', 'keep'),
     ('rytiri', 'rytiri.png', 'HC Rytíři Vlašim', None),
-    ('koupak', 'koupak.jpg', 'Na Koupáku', None),
+    ('koupak', 'koupak.jpg', 'Na Koupáku', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('velteko', 'velteko.png', 'Velteko', None),
-    ('sellier', 'sellier.png', 'Sellier & Bellot', None),
+    ('sellier', 'sellier.png', 'Sellier & Bellot', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('liska', 'liska.png', 'Liška & Špaček – kamerové a zabezpečovací systémy', None),
     ('turek', 'turek.png', 'Pekařství Turek & spol., s.r.o.', None),
-    ('domecek', 'domecek.jpg', 'Domeček – Dům dětí a mládeže Vlašim', None),  # nahrazeno: scripts/sponzori-domecek.py
+    ('domecek', 'domecek.jpg', 'Domeček – Dům dětí a mládeže Vlašim', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('bauer', 'bauer.jpg', 'Bauer', 'invert'),
     ('rodice', 'rodice.png', 'Rodiče malých rytířů Vlašim', 'keep'),
 ]
