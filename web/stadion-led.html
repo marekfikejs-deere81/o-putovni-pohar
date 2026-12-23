@@ -43,6 +43,8 @@ document.addEventListener('click', full);
 let wl = null;   // notebook nesmí usnout ani zhasnout displej
 async function keepAwake() { try { if (!wl && document.visibilityState === 'visible') { wl = await navigator.wakeLock?.request('screen'); wl?.addEventListener('release', () => { wl = null; }); } } catch { wl = null; } }
 keepAwake(); document.addEventListener('visibilitychange', keepAwake); document.addEventListener('click', keepAwake); setInterval(keepAwake, 60000);
+// Testovací rotace: šipky, Page Up/Down a mezerník předat do vložené stránky.
+if (q.has('test')) addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Backspace', ' '].includes(e.key)) { e.preventDefault(); f.contentWindow.postMessage({ testKey: e.key }, location.origin); } });
 addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'stadion-led-full') { full(); keepAwake(); } });
 </script>
 </body>
