@@ -1,4 +1,4 @@
-"""QR slide pro stadionovou obrazovku 1600×960 (LED – bez bílých ploch). Zvolená varianta 4 → web/stadion-qr.png."""
+"""QR slide pro stadionovou obrazovku 1600×960 (LED – bez bílých ploch). Starší návrhy; ostrý snímek dělá stadion-qr-dalka.py."""
 import json, math, segno
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -129,7 +129,7 @@ def vD():
 
 import glob
 for f in glob.glob(OUT + '*.jpg'): os.remove(f)
-vD().save(R + 'web/stadion-qr.png', optimize=True)
+# web/stadion-qr.png teď generuje scripts/stadion-qr-dalka.py (kód čitelný na dálku); tady jen starší varianty do /tmp
 for i, fn in enumerate([vA, vB, vC, vD], 1):
     fn().save(OUT + f'stadion_qr_LED_varianta_{i}.jpg', quality=92)
 print('ok')
