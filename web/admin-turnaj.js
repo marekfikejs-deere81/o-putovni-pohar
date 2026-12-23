@@ -426,9 +426,23 @@ export async function renderManual(app, ctx, head) {
     <section class="card"><h2>Leták s QR kódem</h2>
       <div class="muted">Leták na dveře kabin a do chodeb – QR kód s logem na www.vlasimskypohar.cz. Vytvoří se vždy znovu při kliknutí: datum turnaje, název a popis toho, co web právě obsahuje (např. propozice, tipy v okolí, po finále report). Při tisku zvolte skutečnou velikost (100 %).</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-flyer="a5" data-file="letak_A5_qr.pdf">Leták A5 (PDF)</button><button class="btn" data-flyer="2xa4" data-file="letak_2xA5_na_A4.pdf">2× A5 na A4 se střihem (PDF)</button></div></section>
+    <section class="card"><h2>Prezentace sponzorů (PPTX)</h2>
+      <div class="muted">Na focení po turnaji: PowerPoint na stadionovou obrazovku (5:3, 960×576, černý podklad), na každém slidu jedno logo v maximální velikosti. Město Vlašim, Domeček a KD Blaník jsou společně na jednom slidu. Skládá se při kliknutí z aktuálních sponzorů a jejich pořadí v záložce <a href="#" data-tab="sponzori">Sponzoři</a> (teď ${(M.sponsors || []).length}).</div>
+      <button class="btn" id="sp-pptx" style="margin-top:10px"${(M.sponsors || []).length ? '' : ' disabled'}>Stáhnout prezentaci (PPTX)</button></section>
     <section class="card"><h2>Cesta na hřiště a střelnici</h2>
       <div class="muted">Plánek A4 na šířku k vyvěšení u kabin: kudy z kabin na venkovní hřiště a hokejovou střelnici.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" href="cesta-na-hriste.pdf" download="Cesta_na_hriste_Vlasim.pdf">Stáhnout PDF</a><a class="btn secondary" href="cesta-na-hriste.pdf" target="_blank" rel="noopener">Náhled</a></div></section>`;
+  app.querySelector('#sp-pptx').onclick = async (e) => {
+    const b = e.currentTarget, label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
+    try {
+      await loadModel(ctx);   // čerstvý seznam sponzorů
+      const [{ sponsorsPptx }, { download }] = await Promise.all([import('./sponzori-pptx.js'), import('./rozpis-export.js')]);
+      const r = await sponsorsPptx(M.sponsors, ctx.api());
+      download(r.blob, 'Sponzori_O_putovni_pohar_2026.pptx');
+      b.textContent = `Staženo ✓ (slidů: ${r.slides})`; setTimeout(() => { b.textContent = label; }, 3500);
+    } catch (err) { b.textContent = label; if (!err.silent) alert(err.message); }
+    b.disabled = false;
+  };
   app.querySelectorAll('[data-flyer]').forEach((b) => {
     b.onclick = async () => {
       const label = b.textContent; b.disabled = true; b.textContent = 'Vytvářím…';
