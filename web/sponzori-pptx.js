@@ -5,7 +5,7 @@ const SPOLECNE = [/^Město Vlašim/i, /^Domeček/i, /^KD Blaník/i];
 const PW = 960, PH = 576, OKRAJ = 16, MEZERA = 34, PX = 1 / 96;   // LED body → palce (slide 10 × 6")
 
 let lib = null;
-function loadLib() {
+export function loadLib() {
   lib ||= new Promise((ok, err) => {
     if (window.PptxGenJS) return ok(window.PptxGenJS);
     const s = document.createElement('script'); s.src = 'vendor/pptxgen.bundle.js';
@@ -16,7 +16,7 @@ function loadLib() {
 }
 
 /** Logo → PNG data + rozměry, oříznuté o průhledné okraje (aby vyplnilo co největší plochu). */
-async function loadLogo(api, s) {
+export async function loadLogo(api, s) {
   const fail = () => new Error(`Logo „${s.name}“ se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.`);
   const path = s.stadiumLogo || s.logo;
   // vlastní parametr: obrázek z <img> může být v mezipaměti bez CORS hlaviček
