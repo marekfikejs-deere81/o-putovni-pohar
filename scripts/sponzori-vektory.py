@@ -27,3 +27,6 @@ save('web/sellier.png', s, 1200); save('led/sellier.png', s, 1860)
 # Na Koupáku: bílý obdélník kolem pryč; na LED ztlumená bílá, aby velká plocha neoslňovala
 s = swap(read('koupak'), ('<rect x="3" y="158" width="437" height="134" fill="white"/>', '', 1))
 save('web/koupak.png', s, 1200); save('led/koupak.png', swap(s, ('fill="#fff"', 'fill="#d2d2d2"', 2)), 1860)
+# Turek a Liška & Špaček: vlastní překreslení z malých předloh do vektoru (loga/sponzori/vektor), LED verze se světlým písmem
+for n in ('turek', 'liska'):
+    save(f'web/{n}.png', read(f'../vektor/{n}'), 1200); save(f'led/{n}.png', read(f'../vektor/{n}-led'), 1860)

@@ -16,8 +16,8 @@ LOGOS = [   # pořadí = pořadí na webu i na obrazovce
     ('koupak', 'koupak.jpg', 'Na Koupáku', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('velteko', 'velteko.png', 'Velteko', None),
     ('sellier', 'sellier.png', 'Sellier & Bellot', None),  # nahrazeno: scripts/sponzori-vektory.py
-    ('liska', 'liska.png', 'Liška & Špaček – kamerové a zabezpečovací systémy', None),
-    ('turek', 'turek.png', 'Pekařství Turek & spol., s.r.o.', None),
+    ('liska', 'liska.png', 'Liška & Špaček – kamerové a zabezpečovací systémy', None),  # nahrazeno: scripts/sponzori-vektory.py
+    ('turek', 'turek.png', 'Pekařství Turek & spol., s.r.o.', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('domecek', 'domecek.jpg', 'Domeček – Dům dětí a mládeže Vlašim', None),  # nahrazeno: scripts/sponzori-vektory.py
     ('bauer', 'bauer.jpg', 'Bauer', 'invert'),
     ('rodice', 'rodice.png', 'Rodiče malých rytířů Vlašim', 'keep'),
