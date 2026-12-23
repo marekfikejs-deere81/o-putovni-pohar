@@ -18,7 +18,7 @@ LOGOS = [   # pořadí = pořadí na webu i na obrazovce
     ('sellier', 'sellier.png', 'Sellier & Bellot', None),
     ('liska', 'liska.png', 'Liška & Špaček – kamerové a zabezpečovací systémy', None),
     ('turek', 'turek.png', 'Pekařství Turek & spol., s.r.o.', None),
-    ('domecek', 'domecek.jpg', 'Domeček – Dům dětí a mládeže Vlašim', None),
+    ('domecek', 'domecek.jpg', 'Domeček – Dům dětí a mládeže Vlašim', None),  # nahrazeno: scripts/sponzori-domecek.py
     ('bauer', 'bauer.jpg', 'Bauer', 'invert'),
     ('rodice', 'rodice.png', 'Rodiče malých rytířů Vlašim', 'keep'),
 ]
