@@ -433,7 +433,7 @@ export async function renderManual(app, ctx, head) {
       <div class="muted">Na focení po turnaji: PowerPoint na stadionovou obrazovku (5:3, 960×576, černý podklad), na každém slidu jedno logo v maximální velikosti. Město Vlašim, KD Blaník a Domeček jsou nejdřív společně na jednom slidu, potom každý zvlášť. Za Bauerem je navíc slide Bauer + HC Rytíři Vlašim + logo turnaje. Skládá se při kliknutí z aktuálních sponzorů a jejich pořadí v záložce <a href="#" data-tab="sponzori">Sponzoři</a> (teď ${(M.sponsors || []).length}).</div>
       <button class="btn" id="sp-pptx" style="margin-top:10px"${(M.sponsors || []).length ? '' : ' disabled'}>Stáhnout prezentaci (PPTX)</button></section>
     <section class="card"><h2>Loga na dveře kabin (PDF)</h2>
-      <div class="muted">10 stránek A4 na výšku, na každé logo jednoho týmu v maximální velikosti. Pro tisk zvol „skutečná velikost“ (100 %). Vlašim A a B mají pod logem písmeno.</div>
+      <div class="muted">9 stránek A4 na výšku, na každé logo jednoho týmu v maximální velikosti. Pro tisk zvol „skutečná velikost“ (100 %). Vlašim A a B mají společnou kabinu, proto jen jednou.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" href="loga-na-kabiny.pdf" download="Loga_na_dvere_kabin.pdf">Stáhnout PDF</a><a class="btn secondary" href="loga-na-kabiny.pdf" target="_blank" rel="noopener">Náhled</a></div></section>
     <section class="card"><h2>Cesta na hřiště a střelnici</h2>
       <div class="muted">Plánek A4 na šířku k vyvěšení u kabin: kudy z kabin na venkovní hřiště a hokejovou střelnici.</div>
