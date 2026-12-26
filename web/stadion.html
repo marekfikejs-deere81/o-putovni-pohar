@@ -25,7 +25,7 @@ body.match{grid-template-rows:minmax(0,1fr) 21%} /* % = z plátna; cqh by se u b
 /* Na ledě: horní tým nahoře, dolní dole, skóre / × uprostřed s volným místem; logo se v případě potřeby zmenší, nic nepřeteče. */
 .match .rink{grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);height:100%;min-height:0;gap:0;padding-bottom:.9cqh}
 .match .side{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;min-height:0;gap:.4cqh;font-size:min(5.3cqh,3.45cqw);line-height:1.04}
-.match .side:last-child{justify-content:flex-end}.match .side img{flex:0 1 25cqh;min-height:0;width:26cqw}.match .side span{flex:none}.match .rink .side:not(:has(img)){justify-content:center}
+.match .side:last-child{justify-content:flex-end}.match .side img{flex:0 1 25cqh;min-height:0;width:26cqw}.match .side span{flex:none}.match .rink .side:not(:has(img)){justify-content:center}.match .side.won span{color:#6bff91}
 .match .mid{position:relative;display:grid;place-items:center;height:14.5cqh}.match .mid .place{top:50%;transform:translateY(-50%);width:11.5cqw;font-size:min(4.2cqh,2.6cqw);line-height:1.05}.match .mid .place{right:calc(50% + 12.4cqw);left:auto;text-align:right}.match .mid{width:100%}
 .match .score{font-size:6cqh;font-weight:900}.match .score.live{font-size:11cqh;color:#6bff91;line-height:.95}.score.live i{font-style:normal;margin:0 .12em;color:white}
 .match footer{padding:.5cqh 1cqw;line-height:1.08;text-align:center;font-size:min(5cqh,3.2cqw);gap:.5cqh}
@@ -128,7 +128,7 @@ function toArena(M) {
   for (const m of M.matches) {
     matches[m.id] = {
       rink: m.rink, a: m.home ?? null, b: m.away ?? null,
-      seed: m.place ? Number(m.homeSeed[0]) : 0, place: m.place || 0, periods: m.periods, winner: m.winner,
+      seed: m.place ? Number(m.homeSeed[0]) : 0, place: m.place || 0, periods: m.periods, winner: m.winner, shootout: m.shootout,
     };
   }
   const blocks = M.blocks.map((b, i) => ({ from: b.from, to: b.to, games: b.games, title: b.title, last: i === M.blocks.length - 1 }));
@@ -191,16 +191,18 @@ function upcoming(b, minute, day, codes = false) {
 }
 /** Dvě plochy vedle sebe; stav „po X. poločase“ společně uprostřed pod hodinami. Když se plochy liší, má každá svůj údaj na své straně. */
 function duel(e) {
-  const n = ['A', 'B'].map((r) => lane(e, r)?.periods.length ?? null), t = (x) => (x ? 'po ' + x + '. poločase' : '');
+  // Stav utkání pod časem; u utkání o umístění i nájezdy (shoda bodů po 2. poločase).
+  const n = ['A', 'B'].map((r) => { const m = lane(e, r); if (!m) return null; const k = m.periods.length;
+    return !k ? '' : m.place && k === 2 && !m.winner ? 'nájezdy' : m.place && m.shootout ? 'po nájezdech' : 'po ' + k + '. poločase'; });
   const known = n.filter((x) => x !== null), same = known.every((x) => x === known[0]);
-  const label = same ? (known[0] ? '<div class="half"><b>' + t(known[0]) + '</b></div>' : '')
-    : '<div class="half two">' + n.map((x) => '<b>' + t(x) + '</b>').join('') + '</div>';
+  const label = same ? (known[0] ? '<div class="half"><b>' + known[0] + '</b></div>' : '')
+    : '<div class="half two">' + n.map((x) => '<b>' + (x || '') + '</b>').join('') + '</div>';
   return '<div class="duel">' + rink(e, 'A') + rink(e, 'B') + label + '</div>';
 }
 function rink(e, r) {
   const m = lane(e, r);
   if (!m) return '<article class="rink"><b class="idle">Volno</b></article>';
-  const side = (k) => { const img = data.clubs[m[k]]?.img; return '<div class="side">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '<span>' + esc(name(m, k)) + '</span></div>'; };
+  const side = (k) => { const img = data.clubs[m[k]]?.img; return '<div class="side' + (m.place && m.winner === (k === 'a' ? 'home' : 'away') ? ' won' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '<span>' + esc(name(m, k)) + '</span></div>'; };
   const goals = m.periods.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
   const score = m.periods.length ? '<div class="score live">' + goals.join('<i>:</i>') + '</div>' : '<div class="score">×</div>';
   return '<article class="rink">' + side('a') + '<div class="mid">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + score + '</div>' + side('b') + '</article>';
