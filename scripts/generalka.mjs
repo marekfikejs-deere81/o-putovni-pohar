@@ -1,15 +1,15 @@
 // Generálka na testu: skutečná doména + testovací API + testovací databáze Neon.
 // Spouští workflow „Generálka (test)“. Nikdy nesahá na produkci (kontroluje ENVIRONMENT=test).
 //  1) vyčistí testovací data (výsledky, objednávky, odkazy, frontu e-mailů, tipy, PDF) – Gmail a správce zůstávají
-//  2) objednávky přes HTTP s krátkými odkazy (jednorázovost, idempotence, neplatný kód, limit pokusů, uzávěrka)
+//  2) objednávky: krátké odkazy, uzávěrka, zápis pořadatelem, neplatný kód, limit pokusů
 //  3) celý turnaj: 25 zápasů, los, nájezdy, nasazení, PDF zápis
 //  4) web na doméně v prohlížeči (Playwright): stránky, krátký odkaz, stadion, výpadek a obnova spojení
-//  5) pošta: potvrzení odejdou přes Gmail (MAIL_MODE=test → jen pořadateli)
+//  5) zátěž a rychlost zobrazení výsledku; žádné e-maily neodesílá
 import pg from 'pg';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { adminGenerateLinks, adminLunchSettings } from '../worker/src/orders.js';
+import { adminGenerateLinks, adminLunchSettings, adminSaveOrder } from '../worker/src/orders.js';
 import { model, savePeriod, setShootout, setLots, addTip, shiftSchedule } from '../worker/src/results.js';
-import { buildSummary, queueTest } from '../worker/src/mail.js';
+import { buildSummary } from '../worker/src/mail.js';
 import { savePropozicePdf } from '../worker/src/files.js';
 
 const API = process.env.API || 'https://o-putovni-pohar-api-test.marek-fikejs.workers.dev';
@@ -50,32 +50,18 @@ const vj = await v.json();
 ok('Odkaz funguje i velkými písmeny, tým vidí své údaje', v.ok && vj.prices?.staff === 150, `${vj.label || ''} · ceny ${vj.prices?.player}/${vj.prices?.staff}`);
 ok('CORS pro doménu', v.headers.get('access-control-allow-origin') === SITE);
 
-let sent = 0;
+// Uzávěrka 13. 12. už minula: tým musí dostat odmítnutí, změny dělá jen pořadatel (bez rozesílání e-mailů).
+const closed = await order(links[0].token, 'POST', { players: 8, staff: 1, email: 'test@example.com' }, `gen-${Date.now()}`);
+ok('Po uzávěrce tým objednat nemůže', closed.status === 403, `HTTP ${closed.status}`);
 for (const [i, l] of links.entries()) {
-  if (l.key === 'SLA') continue; // jeden tým schválně neobjedná → NEOBJEDNÁNO v souhrnu
-  const body = { players: 8 + i, staff: (i % 3) + 1, email: 'marek.fikejs@gmail.com' };
-  const idem = `gen-${l.key}-${Date.now()}`;
-  const r = await order(l.token, 'POST', body, idem);
-  if (r.ok) sent++;
-  if (i === 0) {
-    const again = await order(l.token, 'POST', body, idem);
-    ok('Dvojklik (stejný Idempotency-Key) nezaloží druhou objednávku', again.ok);
-    const second = await order(l.token, 'POST', { ...body, players: 99 }, idem + '-b');
-    ok('Druhé odeslání týmem odmítnuto (změny jen pořadatel)', second.status === 409, `HTTP ${second.status}`);
-  }
+  if (l.key === 'SLA') continue; // jeden tým schválně bez objednávky → NEOBJEDNÁNO v souhrnu
+  await adminSaveOrder(q, l.key, { players: 8 + i, staff: (i % 3) + 1, email: 'test@example.com' }, A, new Date().toISOString());
 }
-ok('8 objednávek odesláno přes web', sent === 8);
-const hist = await q(`SELECT count(*)::int n FROM lunch_order_history`);
-ok('Historie objednávek: 8 záznamů', hist[0].n === 8, `${hist[0].n}`);
+await q(`DELETE FROM mail_outbox`);
+const cnt = await q(`SELECT count(*)::int n FROM lunch_order`);
+ok('Pořadatel zapíše 8 objednávek i po uzávěrce', cnt[0].n === 8, `${cnt[0].n}`);
 const bad = await order('zzzzzz');
 ok('Neplatný kód → 404', bad.status === 404);
-
-// uzávěrka: dočasně do minulosti
-const slaToken = links.find((l) => l.key === 'SLA').token;
-await q(`UPDATE tournament SET lunch_deadline = now() - interval '1 minute'`);
-const late = await order(slaToken, 'POST', { players: 5, staff: 1, email: 'marek.fikejs@gmail.com' }, `gen-late-${Date.now()}`);
-ok('Po uzávěrce tým objednat nemůže', late.status >= 400 && late.status < 500, `HTTP ${late.status}`);
-await q(`UPDATE tournament SET lunch_deadline = '2026-12-13T00:00:00+01:00'`);
 
 // cena a menu (změna se propíše do veřejného modelu)
 await adminLunchSettings(q, { player: 140, staff: 150, menu: 'Hovězí vývar, špagety s boloňskou omáčkou, šťáva' }, A);
@@ -143,7 +129,6 @@ ok('Admin API bez přihlášení → 401', adm.status === 401);
 const sum = await buildSummary(q);
 writeFileSync(`${OUT}/souhrn-obedu.txt`, `${sum.subject}\n\n${sum.body}`);
 ok('Souhrn: 9 řádků, 1× NEOBJEDNÁNO', sum.body.split('\n').filter((l) => l.startsWith('• ')).length === 9 && (sum.body.match(/NEOBJEDNÁNO/g) || []).length === 1);
-await queueTest(q, 'summary', 'marek.fikejs@gmail.com');
 
 // ---------- 4) web na doméně ----------
 const page = async (path) => { const r = await fetch(`${SITE}${path}`, { redirect: 'manual' }); return { status: r.status, text: r.status < 300 || r.status === 404 ? await r.text() : '', loc: r.headers.get('location') }; };
@@ -159,6 +144,9 @@ ok('http → https', [301, 302, 308].includes(http.status) && (http.headers.get(
 const { chromium } = await import('playwright');
 const br = await chromium.launch();
 const phone = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+// Stránky z ostré domény, data z testovacího API (config.json jinak míří na produkci).
+const toTest = (c) => c.route('**/config.json', (r) => r.fulfill({ json: { apiBase: API } }));
+await toTest(phone);
 const pg1 = await phone.newPage();
 const errors = [];
 pg1.on('pageerror', (e) => errors.push(String(e)));
@@ -203,6 +191,7 @@ ok('Admin se vejde na šířku telefonu', sw <= 390, `${sw} px`);
 ok('Bez chyb JavaScriptu', errors.length === 0, errors.slice(0, 3).join(' | '));
 // stadion
 const tv = await br.newContext({ viewport: { width: 1600, height: 960 } });
+await toTest(tv);
 const st = await tv.newPage();
 for (const [cas, n] of [['10:55', 'zapas'], ['12:05', 'uprava-ledu'], ['16:40', 'finale']]) {
   await st.goto(`${SITE}/stadion.html?cas=${cas}`); await st.waitForTimeout(4000);
@@ -211,18 +200,27 @@ for (const [cas, n] of [['10:55', 'zapas'], ['12:05', 'uprava-ledu'], ['16:40', 
 ok('Stadion se vykreslí', (await st.textContent('body')).length > 20);
 await br.close();
 
-// ---------- 5) pošta ----------
-// Potvrzení odesílá Worker hned po každé objednávce. Zkušební souhrn čeká ve frontě na hodinový běh serveru –
-// ověří, že souhrn odejde i bez otevřeného prohlížeče (výsledek uvidíš v Adminu → Pošta a ve Gmailu).
-let byStatus = {};
-for (let i = 0; i < 12; i++) {
-  byStatus = Object.fromEntries((await q(`SELECT status, count(*)::int n FROM mail_outbox WHERE kind <> 'test' GROUP BY status`)).map((m) => [m.status, m.n]));
-  if ((byStatus.sent || 0) >= 8 || byStatus.failed || byStatus.unknown) break;
-  await sleep(10000);
+// ---------- 5) zátěž: 300 telefonů, každý se ptá jednou za 5 s ----------
+async function load(headers) {
+  const ms = []; let errs = 0; const t0 = Date.now(); const jobs = [];
+  for (let i = 0; i < 900; i++) { // 60 požadavků/s po 15 s
+    const wait = t0 + (i * 1000) / 60 - Date.now(); if (wait > 0) await sleep(wait);
+    const a = Date.now();
+    jobs.push(fetch(`${API}/api/public`, { headers: { Origin: SITE, ...headers } }).then(async (r) => { await r.arrayBuffer(); if (r.status >= 400) errs++; ms.push(Date.now() - a); }, () => { errs++; }));
+  }
+  await Promise.all(jobs); ms.sort((x, y) => x - y);
+  return { errs, p50: ms[Math.floor(ms.length / 2)], p95: ms[Math.floor(ms.length * 0.95)], max: ms.at(-1) };
 }
-ok('8 potvrzení objednávek odesláno přes Gmail', (byStatus.sent || 0) >= 8, JSON.stringify(byStatus));
-const waiting = await q(`SELECT kind, status FROM mail_outbox WHERE kind = 'test'`);
-ok('Zkušební souhrn čeká na automatické odeslání serverem', waiting.length === 1, waiting.map((w) => w.status).join(','));
+const lc = await load({});
+ok('Zátěž 300 telefonů (běžný provoz)', lc.errs === 0 && lc.p95 < 1500, JSON.stringify(lc));
+const ld = await load({ Authorization: 'Bearer zatez' }); // obchází mezipaměť = nejhorší případ
+console.log('Stejná zátěž bez mezipaměti (jen pro srovnání):', JSON.stringify(ld));
+// po zápisu výsledku se nový stav dostane k divákům do pár sekund
+const before = (await fetch(`${API}/api/public`).then((r) => r.json())).revision;
+await savePeriod(q, M.matches.find((m) => m.place === 3).id, 1, { home: 4, away: 1 }, A);
+let seen = 0; const t1 = Date.now();
+while (Date.now() - t1 < 10000) { if ((await fetch(`${API}/api/public`).then((r) => r.json())).revision > before) { seen = Date.now() - t1; break; } await sleep(200); }
+ok('Nový výsledek je na serveru vidět do 3 s', seen > 0 && seen < 3000, `${seen} ms`);
 
 // limit pokusů o hádání kódů (na konci, aby nebrzdil ostatní kontroly)
 let limited = 0;

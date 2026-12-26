@@ -123,12 +123,25 @@ async function orderTokenHash(request, env) {
 
 // ---------- trasy ----------
 
-async function publicModel(request, env) {
-  const raw = await loadPublicRaw(db(env), TOURNAMENT_ID);
-  const model = buildPublicModel(raw);
+// Veřejná data se v paměti Workeru drží 2 s, aby se stovky telefonů neptaly databáze každý zvlášť.
+// Musí být kratší než obnova webu (5 s) – pak se nikomu nevrátí starší stav, než už viděl.
+const PUBLIC_TTL_MS = 2000;
+let publicCache = null; // { at, body, etag, revision }
+async function publicData(env, fresh) {
+  const now = Date.now();
+  if (!fresh && publicCache && now - publicCache.at < PUBLIC_TTL_MS) return publicCache;
+  const model = buildPublicModel(await loadPublicRaw(db(env), TOURNAMENT_ID));
   const body = JSON.stringify(model);
   const etag = `"${model.revision}-${(await sha1(body)).slice(0, 16)}"`;
-  const headers = { ETag: etag, 'X-Revision': String(model.revision), 'X-Server-Time': String(Date.now()), 'Cache-Control': 'no-cache' };
+  const next = { at: now, body, etag, revision: model.revision }; // čas začátku čtení, ne konce
+  if (!publicCache || publicCache.at <= now) publicCache = next;
+  return next;
+}
+
+async function publicModel(request, env) {
+  // Správce (posílá přihlášení) čte vždy přímo z databáze – hned po zápisu musí vidět svůj výsledek.
+  const { body, etag, revision } = await publicData(env, request.headers.has('Authorization'));
+  const headers = { ETag: etag, 'X-Revision': String(revision), 'X-Server-Time': String(Date.now()), 'Cache-Control': 'no-cache' };
   const inm = (request.headers.get('If-None-Match') || '').split(',').map((s) => s.trim().replace(/^W\//, ''));
   if (inm.includes(etag)) {
     return new Response(null, { status: 304, headers: { ...SECURITY_HEADERS, ...corsHeaders(request, env), ...headers } });
