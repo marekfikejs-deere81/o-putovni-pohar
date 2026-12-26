@@ -176,7 +176,7 @@ export async function renderOrder(app, ctx, head) {
       ${lots.length ? lots.map((t, k) => `<form class="lot" data-g="${t.g}" data-k="${k}" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
         <b>Skupina ${t.g} · shoda na ${t.rank}. místě</b>
         ${t.ids.map((id) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0">${logo(id, esc)} <span style="flex:1;min-width:0">${esc(team(id).name)}</span>
-          <select name="${id}" style="width:7.5em;flex:none">${t.ids.map((_, i) => `<option value="${i + 1}">${t.rank + i}. místo</option>`).join('')}</select></div>`).join('')}
+          <select name="los-${id}" style="width:7.5em;flex:none">${t.ids.map((_, i) => `<option value="${i + 1}">${t.rank + i}. místo</option>`).join('')}</select></div>`).join('')}
         <button class="btn" type="submit">Uložit výsledek losu</button></form>`).join('')
         : `<p class="muted">${M.groups.A.finished && M.groups.B.finished ? 'Žádná nevyřešená shoda – los není potřeba.' : 'Los se zadává až po dohrání skupiny, pokud po všech kritériích zůstane shoda.'}</p>`}
     </section>
@@ -193,7 +193,7 @@ export async function renderOrder(app, ctx, head) {
   app.querySelectorAll('form.lot').forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
     const t = lots[Number(f.dataset.k)];
-    const lotsObj = Object.fromEntries(t.ids.map((id) => [id, Number(f.elements[String(id)].value)]));
+    const lotsObj = Object.fromEntries(t.ids.map((id) => [id, Number(f.elements[`los-${id}`].value)])); // předpona nutná: elements['5'] by byl 6. prvek formuláře, ne tým 5
     if (new Set(Object.values(lotsObj)).size !== t.ids.length) { alert('Každý tým musí mít jiné místo.'); return; }
     if (!confirm('Uložit výsledek losu?')) return;
     try { await ctx.call('PUT', `/api/admin/lots/${t.g}`, { lots: lotsObj }); ctx.flash('ok', 'Los uložen.'); orderDraft = null; }
