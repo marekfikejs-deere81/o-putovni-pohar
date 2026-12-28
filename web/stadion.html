@@ -44,6 +44,8 @@ body.cross{display:block}.cross main{height:100%;width:100%;padding:0}.cross mai
 .spgrid div{position:relative;flex:0 0 var(--w);height:var(--h);box-sizing:border-box;padding:2cqh 1.5cqw;display:flex;align-items:center;justify-content:center;min-height:0}
 .spgrid img{position:absolute;inset:6%;width:88%;height:88%;object-fit:contain}.spgrid[data-placed] img{inset:0;width:100%;height:100%}
 .spgrid span{color:#9fb3c8;font:700 min(4cqh,2.6cqw) system-ui,sans-serif;text-align:center;border:.3cqh dashed #2b4566;border-radius:1cqh;padding:3cqh 2cqw}
+.match .pair{display:flex;justify-content:center;align-items:center;gap:1.6cqw}.match .pair .score.live{font-size:min(10cqh,6cqw)}.match .pair em{width:max(2px,.25cqw);height:8cqh;background:#7d8a96}
+.match .mid:has(.pair) .place{transform:translateY(21cqh)}
 </style><header><span id="head">HC Rytíři Vlašim</span><span class="legend"><i class="win"></i> výhra <i class="draw"></i> remíza <i class="loss"></i> prohra</span><span class="signal" id="signal"></span><time id="clock"></time></header><main id="screen"><div class="center">Načítání rozpisu…</div></main><footer id="next"></footer><button id="full">Celá obrazovka</button><script type="module">
 // Stadionová obrazovka 1600×960. Vzhled z prototypu; data z /api/public (stejná revize jako mobilní web).
 // Opravy proti prototypu: žádné dodatečné odstraňování bílé ze znaků (dodaná stadionová PNG jsou schválená),
@@ -204,7 +206,10 @@ function rink(e, r) {
   if (!m) return '<article class="rink"><b class="idle">Volno</b></article>';
   const side = (k) => { const img = data.clubs[m[k]]?.img; return '<div class="side' + (m.place && m.winner === (k === 'a' ? 'home' : 'away') ? ' won' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '<span>' + esc(name(m, k)) + '</span></div>'; };
   const goals = m.periods.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
-  const score = m.periods.length ? '<div class="score live">' + goals.join('<i>:</i>') + '</div>' : '<div class="score">×</div>';
+  const live = (x) => '<div class="score live">' + x.join('<i>:</i>') + '</div>';
+  // Po 2. poločase se skóre nesčítá: oba poločasy vedle sebe.
+  const score = m.periods.length === 2 ? '<div class="pair">' + m.periods.map(live).join('<em></em>') + '</div>'
+    : m.periods.length ? live(goals) : '<div class="score">×</div>';
   return '<article class="rink">' + side('a') + '<div class="mid">' + (m.place ? '<span class="place">O ' + m.place + '. místo</span>' : '') + score + '</div>' + side('b') + '</article>';
 }
 // Ukázková data (jen ?ukazka=…, nikdy se neukládají)
